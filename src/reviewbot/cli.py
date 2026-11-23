@@ -17,10 +17,11 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from . import __version__
+from . import __version__, github
 from . import config as cfg
-from .github import GhError, ReviewCandidate, my_prs, one_pr, open_prs
+from .github import my_prs, one_pr, open_prs
 from .launch import LaunchError
+from .models import ForgeError, ReviewCandidate
 from .multiplexer import active_review_keys
 from .run import collects, execute, launch_review, list_runs
 
@@ -67,7 +68,7 @@ def scope_options(command):
 def _queue(config: cfg.Config, view: str) -> list[ReviewCandidate]:
     try:
         return asyncio.run(open_prs(config.scope, view, config.filters.stale_days))
-    except (GhError, OSError) as error:
+    except (ForgeError, OSError) as error:
         raise click.ClickException(f"GitHub query failed: {error}") from None
 
 
@@ -306,13 +307,7 @@ def doctor() -> None:
         path = shutil.which(tool)
         required.append(_check(tool, bool(path), path or "not on PATH"))
     if shutil.which("gh"):
-        auth = subprocess.run(
-            ["gh", "auth", "status"], capture_output=True, text=True, check=False
-        )
-        required.append(_check(
-            "gh auth", auth.returncode == 0,
-            "authenticated" if auth.returncode == 0 else "run `gh auth login`",
-        ))
+        required.append(_check("gh auth", *github.auth_status()))
     try:
         config = cfg.load()
     except cfg.ConfigError as error:
@@ -440,7 +435,7 @@ def mine_command(watch: tuple[str, ...], watch_all: bool, view: str | None) -> N
     view = view or config.filters.mine
     try:
         prs = asyncio.run(my_prs(config.scope, view, config.filters.stale_days))
-    except (GhError, OSError) as error:
+    except (ForgeError, OSError) as error:
         raise click.ClickException(f"GitHub query failed: {error}") from None
     table = Table(title=f"Your open PRs ({view}) in {config.scope.describe()}")
     for heading in ("Status", "PR", "Checks", "Role", "Reviewers", "Title"):
@@ -491,15 +486,15 @@ def next_command(
 @click.option("--agent", required=True, help="Agent or group name from the config.")
 def launch_command(target: str, agent: str) -> None:
     """Launch a review of an open PR, identified as OWNER/REPO#NUMBER or its URL."""
-    normalized = target.removeprefix("https://github.com/").replace("/pull/", "#").rstrip("/")
-    repo, _, number = normalized.partition("#")
-    if repo.count("/") != 1 or not number.isdigit():
+    parsed = github.parse_target(target)
+    if parsed is None:
         raise click.ClickException(f"{target} is not OWNER/REPO#NUMBER or a PR URL")
+    repo, number = parsed
     config = _load((repo,))
     _require_agent(config, agent)
     try:
         candidate = asyncio.run(one_pr(repo, int(number)))
-    except (GhError, OSError) as error:
+    except (ForgeError, OSError) as error:
         raise click.ClickException(str(error)) from None
     _print_candidate(candidate)
     _do_launch(config, candidate, agent)

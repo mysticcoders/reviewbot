@@ -12,16 +12,13 @@ from typing import Any
 
 from .config import MINE_FILTERS, NOTIFICATION_FILTERS, OPEN_FILTERS, Config, Serve
 from .github import (
-    AuthoredPR,
-    GhError,
-    Notification,
-    ReviewCandidate,
     mark_notification_read,
     my_prs,
     notifications,
     open_prs,
 )
 from .launch import LaunchError
+from .models import AuthoredPR, ForgeError, Notification, ReviewCandidate
 from .multiplexer import active_review_keys
 
 STALE_SECONDS = 120
@@ -285,7 +282,7 @@ class Board:
                 try:
                     items = self._fetch(view, value)
                     active = active_review_keys(self.config, items) if view == "queue" else None
-                except (GhError, LaunchError, OSError) as error:
+                except (ForgeError, LaunchError, OSError) as error:
                     with self._lock:
                         slot = self._slot(view, value)
                         if started >= slot.started:

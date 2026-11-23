@@ -17,9 +17,10 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from . import __version__, github
+from . import __version__, github, gitlab
 from . import config as cfg
-from .github import my_prs, one_pr, open_prs
+from .forge import open_prs
+from .github import my_prs, one_pr
 from .launch import LaunchError
 from .models import ForgeError, ReviewCandidate
 from .multiplexer import active_review_keys
@@ -67,9 +68,9 @@ def scope_options(command):
 
 def _queue(config: cfg.Config, view: str) -> list[ReviewCandidate]:
     try:
-        return asyncio.run(open_prs(config.scope, view, config.filters.stale_days))
+        return asyncio.run(open_prs(config, view, config.filters.stale_days))
     except (ForgeError, OSError) as error:
-        raise click.ClickException(f"GitHub query failed: {error}") from None
+        raise click.ClickException(f"Queue query failed: {error}") from None
 
 
 def _print_candidate(candidate: ReviewCandidate) -> None:
@@ -317,6 +318,11 @@ def doctor() -> None:
         "config", True, f"{config.path} · watching {config.scope.describe()}",
     ))
     required.append(_multiplexer_check(config))
+    for host in config.forges:
+        glab = shutil.which("glab")
+        required.append(_check("glab", bool(glab), glab or f"not on PATH; needed for {host}"))
+        if glab:
+            required.append(_check(f"glab auth {host}", *gitlab.auth_status(host)))
     if not config.agents:
         required.append(_check("agents", False, "no [[agents]] configured"))
     for agent in config.agents:
@@ -485,17 +491,28 @@ def next_command(
 @click.argument("target")
 @click.option("--agent", required=True, help="Agent or group name from the config.")
 def launch_command(target: str, agent: str) -> None:
-    """Launch a review of an open PR, identified as OWNER/REPO#NUMBER or its URL."""
-    parsed = github.parse_target(target)
+    """Launch a review of an open PR or MR: OWNER/REPO#NUMBER, HOST/PATH!NUMBER, or its URL."""
+    parsed = github.parse_target(target) or gitlab.parse_target(target)
     if parsed is None:
-        raise click.ClickException(f"{target} is not OWNER/REPO#NUMBER or a PR URL")
+        raise click.ClickException(
+            f"{target} is not OWNER/REPO#NUMBER, HOST/PATH!NUMBER, or a PR or MR URL"
+        )
     repo, number = parsed
     config = _load((repo,))
     _require_agent(config, agent)
-    try:
-        candidate = asyncio.run(one_pr(repo, int(number)))
-    except (ForgeError, OSError) as error:
-        raise click.ClickException(str(error)) from None
+    if github.parse_target(target) is None:
+        candidate = next(
+            (item for item in _queue(config, "requested")
+             if item.repo.lower() == repo.lower() and item.number == number),
+            None,
+        )
+        if candidate is None:
+            raise click.ClickException(f"{target} is not in your current review-request queue")
+    else:
+        try:
+            candidate = asyncio.run(one_pr(repo, int(number)))
+        except (ForgeError, OSError) as error:
+            raise click.ClickException(str(error)) from None
     _print_candidate(candidate)
     _do_launch(config, candidate, agent)
 

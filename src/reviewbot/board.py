@@ -11,11 +11,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .config import MINE_FILTERS, NOTIFICATION_FILTERS, OPEN_FILTERS, Config, Serve
+from .forge import open_prs
 from .github import (
     mark_notification_read,
     my_prs,
     notifications,
-    open_prs,
 )
 from .launch import LaunchError
 from .models import AuthoredPR, ForgeError, Notification, ReviewCandidate
@@ -48,6 +48,7 @@ def candidate_json(candidate: ReviewCandidate, active: set[str]) -> dict[str, An
         "head_branch": candidate.head_branch,
         "last_review_state": candidate.last_review_state,
         "commits_since_review": candidate.commits_since_review,
+        "forge": candidate.forge,
     }
 
 
@@ -255,7 +256,7 @@ class Board:
     def _fetch(self, view: str, value: str) -> list[Any]:
         filters = self.config.filters
         if view == "queue":
-            return asyncio.run(open_prs(self.config.scope, value, filters.stale_days))
+            return asyncio.run(open_prs(self.config, value, filters.stale_days))
         if view == "mine":
             return asyncio.run(my_prs(self.config.scope, value, filters.stale_days))
         return asyncio.run(

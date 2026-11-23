@@ -28,11 +28,11 @@ from textual.widgets import (
 from .. import forge
 from ..board import CHOICES, Board, OpenError, open_in_browser
 from ..config import Config
+from ..forge import open_prs
 from ..github import (
     mark_notification_read,
     my_prs,
     notifications,
-    open_prs,
     request_reviewers,
 )
 from ..launch import LaunchError
@@ -463,7 +463,7 @@ class ReviewQueueApp(App[None]):
         value, ticket, started = self._ticket("queue")
         self._status_line.update(f"Fetching open PRs in {self.config.scope.describe()}…")
         try:
-            candidates = await open_prs(self.config.scope, value, self.config.filters.stale_days)
+            candidates = await open_prs(self.config, value, self.config.filters.stale_days)
             active = await asyncio.to_thread(active_review_keys, self.config, candidates)
         except (ForgeError, LaunchError, OSError) as error:
             self._last_error = str(error)

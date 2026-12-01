@@ -17,7 +17,7 @@ You can also paste entries as GitHub URLs.
 
 ## Watch GitLab
 
-ReviewBot can also watch merge requests on GitLab servers, through the `glab` CLI. Only the **Review requests** tab shows them for now: MRs that list you as a reviewer.
+ReviewBot can also watch merge requests on GitLab servers, through the `glab` CLI. Only the **Open PRs** tab shows them for now, with the `requested` and `stale` filters: MRs that list you as a reviewer. The `involves` and `all` filters show GitHub PRs only. `reviewbot launch` accepts any open MR by someone else.
 
 1. Install `glab`, and sign in to each server:
 

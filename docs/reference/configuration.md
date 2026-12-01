@@ -135,6 +135,8 @@ The `[filters]` table sets what each view shows inside the watched repositories.
 | `all` | Every open PR in the watched repositories, except your own. Not available with `watch = ["*"]`, where it would search all of GitHub. |
 | `stale` | PRs that request your review, with no activity for `stale_days`. |
 
+GitLab MRs appear with `requested` and `stale` only. For GitLab, `requested` means that the MR lists you as a reviewer.
+
 With `involves` and `all`, the **Request** column says `none` for PRs that do not ask for your review. You can launch a review of any `ready` or `updated` row.
 
 **My PRs** lists open PRs you authored or are assigned to. The **Role** column says which.

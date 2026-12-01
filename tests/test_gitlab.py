@@ -298,8 +298,11 @@ def test_launch_looks_a_gitlab_mr_up_directly(tmp_path, monkeypatch):
     from reviewbot import cli, gitlab
     from reviewbot import config as cfg
 
-    path = write(tmp_path, ["acme"], FORGES + '\n[[agents]]\nname = "claude"\nkind = "claude"\n')
+    path = tmp_path / "config.toml"
     monkeypatch.setattr(cfg, "CONFIG_PATH", path)
+    init = ["init", "-w", "acme", "--multiplexer", "herdr", "--agent", "claude:c"]
+    assert CliRunner().invoke(cli.cli, init).exit_code == 0
+    path.write_text(path.read_text(encoding="utf-8") + FORGES, encoding="utf-8")
     asked, launched = [], []
 
     async def one_pr(repo, number):

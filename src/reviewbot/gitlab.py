@@ -109,10 +109,23 @@ def _checks(pipeline: dict[str, Any] | None) -> str:
     return "pending"
 
 
+def _mr_endpoint(path: str, iid: int) -> str:
+    return f"projects/{quote(path, safe='')}/merge_requests/{iid}"
+
+
 async def _details(host: str, path: str, iid: int, login: str) -> ReviewCandidate:
-    base = f"projects/{quote(path, safe='')}/merge_requests/{iid}"
-    mr, notes, versions = await asyncio.gather(
-        _api(host, base),
+    return await _candidate(host, path, iid, login, await _api(host, _mr_endpoint(path, iid)))
+
+
+async def _candidate(
+    host: str, path: str, iid: int, login: str, mr: dict[str, Any], source: str = "direct",
+) -> ReviewCandidate:
+    """Build the queue row for one MR from its record, its notes and its versions.
+
+    `source` is the request source: `direct` when the MR lists the user as a reviewer.
+    """
+    base = _mr_endpoint(path, iid)
+    notes, versions = await asyncio.gather(
         _api(host, f"{base}/notes?sort=desc&per_page=100"),
         _api(host, f"{base}/versions"),
     )
@@ -133,10 +146,31 @@ async def _details(host: str, path: str, iid: int, login: str) -> ReviewCandidat
         base_branch=mr.get("target_branch", ""), is_draft=draft,
         # shortcut: GitLab approvals are not mapped to a review decision, and commits since
         # the review are not counted; add both when a view needs them.
-        review_decision="", request_source="direct",
+        review_decision="", request_source=source,
         last_review_state=review_state, last_review_sha=review_sha, commits_since_review=0,
         checks=_checks(mr.get("head_pipeline")), status=status, forge="gitlab",
     )
+
+
+async def one_pr(repo: str, number: int) -> ReviewCandidate:
+    """Look one MR up directly, for launching it: it must be open and not the user's own.
+
+    `repo` is `host/path`. The request source is `direct` when the MR lists the user as a
+    reviewer, else `none`. Raises GlabError for a closed, merged or own MR, or a failed call.
+    """
+    host, path = repo.split("/", 1)
+    login, mr = await asyncio.gather(
+        _api(host, "user"), _api(host, _mr_endpoint(path, number)),
+    )
+    login = login["username"]
+    state = mr.get("state") or "not found"
+    if state != "opened":
+        raise GlabError(f"{repo}!{number} is {state}, not open")
+    if (mr.get("author") or {}).get("username") == login:
+        raise GlabError(f"{repo}!{number} is your own MR")
+    reviewers = {(item or {}).get("username") for item in mr.get("reviewers") or []}
+    source = "direct" if login in reviewers else "none"
+    return await _candidate(host, path, number, login, mr, source)
 
 
 def _watched(repo: str, entries: tuple[str, ...]) -> bool:

@@ -17,10 +17,10 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from . import __version__, github, gitlab
+from . import __version__, forge, github, gitlab
 from . import config as cfg
 from .forge import open_prs
-from .github import my_prs, one_pr
+from .github import my_prs
 from .launch import LaunchError
 from .models import ForgeError, ReviewCandidate
 from .multiplexer import active_review_keys
@@ -500,19 +500,10 @@ def launch_command(target: str, agent: str) -> None:
     repo, number = parsed
     config = _load((repo,))
     _require_agent(config, agent)
-    if github.parse_target(target) is None:
-        candidate = next(
-            (item for item in _queue(config, "requested")
-             if item.repo.lower() == repo.lower() and item.number == number),
-            None,
-        )
-        if candidate is None:
-            raise click.ClickException(f"{target} is not in your current review-request queue")
-    else:
-        try:
-            candidate = asyncio.run(one_pr(repo, int(number)))
-        except (ForgeError, OSError) as error:
-            raise click.ClickException(str(error)) from None
+    try:
+        candidate = asyncio.run(forge.backend(config, repo).one_pr(repo, int(number)))
+    except (ForgeError, OSError) as error:
+        raise click.ClickException(str(error)) from None
     _print_candidate(candidate)
     _do_launch(config, candidate, agent)
 

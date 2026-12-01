@@ -269,3 +269,89 @@ def test_bundled_prompts_do_not_say_github_for_gitlab(template):
     text = render_prompt(template.read_text(encoding="utf-8"), candidate(), "fake")
     assert "{forge}" not in text and "{change" not in text
     assert not re.search(r"GitHub|pull request|\bPRs?\b", text), text
+
+
+ONE_PR = json.loads((DATA / "gitlab_one_pr.json").read_text())
+MR_7 = "projects/camp%2Fsub%2Ftool/merge_requests/7"
+
+
+@pytest.mark.parametrize("case", ONE_PR, ids=[case["name"] for case in ONE_PR])
+def test_gitlab_one_pr(monkeypatch, case):
+    from reviewbot import gitlab
+
+    mr = case["mr"]
+    fake_api(monkeypatch, {**QUEUE, MR_7: {
+        **QUEUE[MR_7], "state": mr["state"], "author": {"username": mr["author"]},
+        "reviewers": [{"username": name} for name in mr["reviewers"]],
+    }})
+    if "error" in case:
+        with pytest.raises(gitlab.GlabError, match=re.escape(case["error"])):
+            asyncio.run(gitlab.one_pr(f"{HOST}/camp/sub/tool", 7))
+        return
+    item = asyncio.run(gitlab.one_pr(f"{HOST}/camp/sub/tool", 7))
+    assert (item.key, item.request_source) == (f"{HOST}/camp/sub/tool!7", case["expected"])
+
+
+def test_launch_looks_a_gitlab_mr_up_directly(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from reviewbot import cli, gitlab
+    from reviewbot import config as cfg
+
+    path = write(tmp_path, ["acme"], FORGES + '\n[[agents]]\nname = "claude"\nkind = "claude"\n')
+    monkeypatch.setattr(cfg, "CONFIG_PATH", path)
+    asked, launched = [], []
+
+    async def one_pr(repo, number):
+        asked.append((repo, number))
+        return candidate(request_source="none")
+
+    monkeypatch.setattr(gitlab, "one_pr", one_pr)
+    monkeypatch.setattr(cli, "_queue", lambda *args: (_ for _ in ()).throw(AssertionError))
+    monkeypatch.setattr(cli, "_do_launch", lambda config, item, agent: launched.append(item.key))
+    result = CliRunner().invoke(cli.cli, ["launch", f"{HOST}/camp/tool!7", "--agent", "claude"])
+    assert result.exit_code == 0, result.output
+    assert asked == [(f"{HOST}/camp/tool", 7)]
+    assert launched == [f"{HOST}/camp/tool!7"]
+
+
+def test_stale_open_prs_keep_old_gitlab_requests(monkeypatch, tmp_path):
+    from reviewbot import forge, github, gitlab
+    from reviewbot.config import load
+
+    config = load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+    seen = []
+
+    async def github_open(scope, view, stale_days):
+        seen.append((view, stale_days))
+        return [candidate(repo="acme/api", number=1, forge="github", updated_at="2001-01-01T00:00:00Z")]
+
+    async def gitlab_queue(host, paths):
+        return [
+            candidate(number=2, updated_at="2000-01-01T00:00:00Z"),
+            candidate(number=3, updated_at="2999-01-01T00:00:00Z"),
+        ]
+
+    monkeypatch.setattr(github, "open_prs", github_open)
+    monkeypatch.setattr(gitlab, "review_queue", gitlab_queue)
+    items = asyncio.run(forge.open_prs(config, "stale", 14))
+    assert [item.key for item in items] == ["acme/api#1", f"{HOST}/camp/tool!2"]
+    assert seen == [("stale", 14)]
+
+
+@pytest.mark.parametrize("view", ["involves", "all"])
+def test_wide_open_prs_filters_are_github_only(monkeypatch, tmp_path, view):
+    from reviewbot import forge, github, gitlab
+    from reviewbot.config import load
+
+    config = load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+
+    async def github_open(scope, view, stale_days):
+        return []
+
+    async def gitlab_queue(host, paths):
+        raise AssertionError("GitLab has no search for this filter yet")
+
+    monkeypatch.setattr(github, "open_prs", github_open)
+    monkeypatch.setattr(gitlab, "review_queue", gitlab_queue)
+    assert asyncio.run(forge.open_prs(config, view, 14)) == []

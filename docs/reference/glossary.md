@@ -61,7 +61,7 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 : The terminal workspace that hosts the agents: Herdr or Rex, set by `multiplexer` in the config. ReviewBot never talks to an agent directly; it opens a tab, starts the agent there, and sends prompts through the multiplexer, which also says when a turn is over. See [How ReviewBot drives agents in Herdr and Rex](../explanation/multiplexers.md).
 
 **Tab**
-: The multiplexer tab one agent works in, named `<owner>/<repo> #<n> <sha> <agent> review`, where `<sha>` is the first seven characters of the head commit. Each agent keeps one tab for a whole run, so you can watch or step in. In Rex, a tab is a window and the agent's pane is a block, which ReviewBot addresses by its block ID.
+: The multiplexer tab one agent works in, named `<owner>/<repo> #<n> <sha> <agent> review` (`<host>/<path> !<n> …` for an MR), where `<sha>` is the first seven characters of the head commit. Each agent keeps one tab for a whole run, so you can watch or step in. In Rex, a tab is a window and the agent's pane is a block, which ReviewBot addresses by its block ID.
 
 **Clone** (cached clone)
 : The repository copy ReviewBot fetches into: a `[[checkouts]]` clone of yours, or its own clone in `<work_dir>/repos/`. ReviewBot never changes its checked-out branch.
@@ -74,8 +74,14 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 
 ## The queues
 
+**Forge**
+: A server that hosts repositories and their change requests: GitHub, or a GitLab server named in `[[forges]]`. ReviewBot talks to GitHub through `gh` and to GitLab through `glab`.
+
+**Merge request** (MR)
+: GitLab's word for a pull request. Its key is `host/group/project!12`, with `!` where a GitHub PR key has `#`. Where ReviewBot says "PR" in its views, it means a PR or an MR.
+
 **Watch** (scope)
-: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for everything the `gh` account can see. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
+: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for everything the `gh` account can see, plus any GitLab entries that start with a host. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
 
 **Queue**
 : A list of PRs in the watched repositories: **Open PRs**, which by default are the open PRs that request your review, or **My PRs**, the open PRs you authored or are assigned to. The TUI shows each in a tab, beside a third tab of notifications.

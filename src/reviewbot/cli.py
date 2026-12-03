@@ -17,10 +17,12 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from . import __version__
+from . import __version__, forge, github, gitlab
 from . import config as cfg
-from .github import GhError, ReviewCandidate, my_prs, one_pr, open_prs
+from .forge import open_prs
+from .github import my_prs
 from .launch import LaunchError
+from .models import ForgeError, ReviewCandidate
 from .multiplexer import active_review_keys
 from .run import collects, execute, launch_review, list_runs
 
@@ -66,9 +68,12 @@ def scope_options(command):
 
 def _queue(config: cfg.Config, view: str) -> list[ReviewCandidate]:
     try:
-        return asyncio.run(open_prs(config.scope, view, config.filters.stale_days))
-    except (GhError, OSError) as error:
-        raise click.ClickException(f"GitHub query failed: {error}") from None
+        found = asyncio.run(open_prs(config, view, config.filters.stale_days))
+    except (ForgeError, OSError) as error:
+        raise click.ClickException(f"Queue query failed: {error}") from None
+    for error in getattr(found, "errors", ()):
+        click.echo(f"Warning: query failed for {error}", err=True)
+    return found
 
 
 def _print_candidate(candidate: ReviewCandidate) -> None:
@@ -136,7 +141,13 @@ def render_config(
     scope: cfg.Scope, multiplexer: str, agents: list[tuple[str, str | None]]
 ) -> str:
     """Build a starter config.toml for the given watch scope, multiplexer, and agents."""
-    entries = ["*"] if scope.is_all else [*scope.owners, *scope.repos]
+    github = [] if scope.everything else [*scope.owners, *scope.repos]
+    star = ["*"] if scope.everything or not (github or scope.hosted) else []
+    entries = [*star, *github, *scope.hosted]
+    # GitLab is the only kind of hosted forge so far, so each watched host is assumed to be one.
+    forges = "".join(
+        f'\n[[forges]]\nhost = "{host}"\nkind = "gitlab"\n' for host in scope.hosts
+    )
     rex = multiplexer == "rex"
     agent_blocks = "\n".join(
         f'[[agents]]\nname = "{kind}"\nkind = "{kind}"\n'
@@ -155,14 +166,14 @@ def render_config(
     )
     return _resource_text("config.example.toml").replace(
         "@WATCH@", _toml_list(entries)
-    ).replace("@MULTIPLEXER@", multiplexer).replace("@AGENTS@\n", agent_blocks)
+    ).replace("@MULTIPLEXER@", multiplexer).replace("@AGENTS@\n", agent_blocks) + forges
 
 
 @cli.command()
 @click.option("--force", is_flag=True, help="Overwrite existing config and prompt files.")
 @click.option(
-    "-w", "--watch", multiple=True, metavar="OWNER[/REPO]",
-    help="Owner or repository to watch (repeatable); `*` watches everything.",
+    "-w", "--watch", multiple=True, metavar="OWNER[/REPO]|HOST/PATH",
+    help="Owner, repository, or GitLab HOST/PATH to watch (repeatable); `*` watches all of GitHub.",
 )
 @click.option(
     "--agent", "agent_specs", multiple=True, metavar="KIND[:KEY]",
@@ -306,13 +317,7 @@ def doctor() -> None:
         path = shutil.which(tool)
         required.append(_check(tool, bool(path), path or "not on PATH"))
     if shutil.which("gh"):
-        auth = subprocess.run(
-            ["gh", "auth", "status"], capture_output=True, text=True, check=False
-        )
-        required.append(_check(
-            "gh auth", auth.returncode == 0,
-            "authenticated" if auth.returncode == 0 else "run `gh auth login`",
-        ))
+        required.append(_check("gh auth", *github.auth_status()))
     try:
         config = cfg.load()
     except cfg.ConfigError as error:
@@ -322,6 +327,11 @@ def doctor() -> None:
         "config", True, f"{config.path} · watching {config.scope.describe()}",
     ))
     required.append(_multiplexer_check(config))
+    for host in config.forges:
+        glab = shutil.which("glab")
+        required.append(_check("glab", bool(glab), glab or f"not on PATH; needed for {host}"))
+        if glab:
+            required.append(_check(f"glab auth {host}", *gitlab.auth_status(host)))
     if not config.agents:
         required.append(_check("agents", False, "no [[agents]] configured"))
     for agent in config.agents:
@@ -419,7 +429,7 @@ def status_command(watch: tuple[str, ...], watch_all: bool, view: str | None) ->
     for heading in ("Status", "PR", "Checks", "Request", "Author", "Title"):
         table.add_column(heading)
     for candidate in candidates:
-        short_key = f"{config.scope.label(candidate.repo)}#{candidate.number}"
+        short_key = f"{config.scope.label(candidate.repo)}{candidate.mark}{candidate.number}"
         table.add_row(
             "in-progress" if candidate.key in active else candidate.status.value,
             short_key, candidate.checks,
@@ -440,7 +450,7 @@ def mine_command(watch: tuple[str, ...], watch_all: bool, view: str | None) -> N
     view = view or config.filters.mine
     try:
         prs = asyncio.run(my_prs(config.scope, view, config.filters.stale_days))
-    except (GhError, OSError) as error:
+    except (ForgeError, OSError) as error:
         raise click.ClickException(f"GitHub query failed: {error}") from None
     table = Table(title=f"Your open PRs ({view}) in {config.scope.describe()}")
     for heading in ("Status", "PR", "Checks", "Role", "Reviewers", "Title"):
@@ -490,16 +500,18 @@ def next_command(
 @click.argument("target")
 @click.option("--agent", required=True, help="Agent or group name from the config.")
 def launch_command(target: str, agent: str) -> None:
-    """Launch a review of an open PR, identified as OWNER/REPO#NUMBER or its URL."""
-    normalized = target.removeprefix("https://github.com/").replace("/pull/", "#").rstrip("/")
-    repo, _, number = normalized.partition("#")
-    if repo.count("/") != 1 or not number.isdigit():
-        raise click.ClickException(f"{target} is not OWNER/REPO#NUMBER or a PR URL")
+    """Launch a review of an open PR or MR: OWNER/REPO#NUMBER, HOST/PATH!NUMBER, or its URL."""
+    parsed = github.parse_target(target) or gitlab.parse_target(target)
+    if parsed is None:
+        raise click.ClickException(
+            f"{target} is not OWNER/REPO#NUMBER, HOST/PATH!NUMBER, or a PR or MR URL"
+        )
+    repo, number = parsed
     config = _load((repo,))
     _require_agent(config, agent)
     try:
-        candidate = asyncio.run(one_pr(repo, int(number)))
-    except (GhError, OSError) as error:
+        candidate = asyncio.run(forge.backend(config, repo).one_pr(repo, int(number)))
+    except (ForgeError, OSError) as error:
         raise click.ClickException(str(error)) from None
     _print_candidate(candidate)
     _do_launch(config, candidate, agent)

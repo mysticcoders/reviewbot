@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import time
+import webbrowser
 from datetime import UTC, datetime
 from typing import ClassVar
 
@@ -24,20 +25,18 @@ from textual.widgets import (
     TabPane,
 )
 
+from .. import forge
 from ..board import CHOICES, Board, OpenError, open_in_browser
 from ..config import Config
+from ..forge import open_prs
 from ..github import (
-    AuthoredPR,
-    GhError,
-    Notification,
-    ReviewCandidate,
     mark_notification_read,
     my_prs,
     notifications,
-    open_prs,
     request_reviewers,
 )
 from ..launch import LaunchError
+from ..models import AuthoredPR, ForgeError, Notification, ReviewCandidate
 from ..multiplexer import active_review_keys
 from ..run import collects, launch_review
 from ..server import Dashboard, ServeError
@@ -464,9 +463,9 @@ class ReviewQueueApp(App[None]):
         value, ticket, started = self._ticket("queue")
         self._status_line.update(f"Fetching open PRs in {self.config.scope.describe()}…")
         try:
-            candidates = await open_prs(self.config.scope, value, self.config.filters.stale_days)
+            candidates = await open_prs(self.config, value, self.config.filters.stale_days)
             active = await asyncio.to_thread(active_review_keys, self.config, candidates)
-        except (GhError, LaunchError, OSError) as error:
+        except (ForgeError, LaunchError, OSError) as error:
             self._last_error = str(error)
             if not self._current("queue", value, ticket):
                 return SUPERSEDED
@@ -497,6 +496,9 @@ class ReviewQueueApp(App[None]):
         if self._tab == QUEUE_TAB:
             self._show_summary()
             self._show_selected()
+        if errors := getattr(candidates, "errors", ()):
+            failed = escape("; ".join(errors))
+            self._status_line.update(f"[red]Query failed for[/red] {failed}")
         return DONE
 
     async def _sync_active(self) -> None:
@@ -539,7 +541,7 @@ class ReviewQueueApp(App[None]):
             self._status_line.update(f"Fetching your open PRs in {self.config.scope.describe()}…")
         try:
             authored = await my_prs(self.config.scope, value, self.config.filters.stale_days)
-        except (GhError, OSError) as error:
+        except (ForgeError, OSError) as error:
             self._last_error = str(error)
             if not self._current("mine", value, ticket):
                 return SUPERSEDED
@@ -585,7 +587,7 @@ class ReviewQueueApp(App[None]):
             notes = await notifications(
                 self.config.scope, value, self.config.filters.notification_kinds,
             )
-        except (GhError, OSError) as error:
+        except (ForgeError, OSError) as error:
             self._last_error = str(error)
             if not self._current("notifications", value, ticket):
                 return SUPERSEDED
@@ -637,7 +639,7 @@ class ReviewQueueApp(App[None]):
         self._marking = True
         try:
             await mark_notification_read(note.id)
-        except (GhError, OSError) as error:
+        except (ForgeError, OSError) as error:
             self._status_line.update(f"[red]Mark read failed:[/red] {escape(str(error))}")
             return False
         finally:
@@ -740,22 +742,23 @@ class ReviewQueueApp(App[None]):
             if note is None:
                 return
             command = "pr" if note.kind == "pr" else "issue"
-            self._open_web(command, note.number, note.repo)
+            self._open_web(command, note.number, note.repo, note.url)
             if await self._mark_read(note):
                 self._status_line.update(f"Opening {escape(note.url)} · marked read")
             return
         target = self._selected_mine() if self._on_mine else self._selected()
         if target is None:
             return
-        self._open_web("pr", target.number, target.repo)
+        self._open_web("pr", target.number, target.repo, target.url)
         self._status_line.update(f"Opening {escape(target.url)}")
 
-    def _open_web(self, command: str, number: int, repo: str) -> None:
-        subprocess.Popen(
-            ["gh", command, "view", str(number), "--repo", repo, "--web"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+    def _open_web(self, command: str, number: int, repo: str, url: str) -> None:
+        """Open a PR or issue with the forge's CLI, or the URL in the default browser without it."""
+        args = forge.backend(self.config, repo).web_command(command, repo, number)
+        if args is None:
+            webbrowser.open(url)
+            return
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     async def _request(self, pr: AuthoredPR, reviewers: list[str]) -> None:
         if not reviewers or self._requesting:
@@ -765,7 +768,7 @@ class ReviewQueueApp(App[None]):
         self._status_line.update(f"Requesting review from {names} on {escape(pr.key)}…")
         try:
             await request_reviewers(pr.repo, pr.number, reviewers)
-        except (GhError, OSError) as error:
+        except (ForgeError, OSError) as error:
             self._status_line.update(f"[red]Request failed:[/red] {escape(str(error))}")
             return
         finally:

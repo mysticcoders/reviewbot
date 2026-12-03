@@ -1,0 +1,8 @@
+[
+  {"name": "requested of me", "mr": {"state": "opened", "author": "noa", "reviewers": ["dana"]}, "expected": "direct"},
+  {"name": "not requested", "mr": {"state": "opened", "author": "noa", "reviewers": ["shira"]}, "expected": "none"},
+  {"name": "no reviewers", "mr": {"state": "opened", "author": "noa", "reviewers": []}, "expected": "none"},
+  {"name": "my own MR", "mr": {"state": "opened", "author": "dana", "reviewers": []}, "error": "your own MR"},
+  {"name": "merged", "mr": {"state": "merged", "author": "noa", "reviewers": ["dana"]}, "error": "is merged, not open"},
+  {"name": "closed", "mr": {"state": "closed", "author": "noa", "reviewers": []}, "error": "is closed, not open"}
+]

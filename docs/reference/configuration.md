@@ -46,7 +46,7 @@ Put the top-level settings before the first `[...]` line. Otherwise TOML reads t
 
 | Setting | Required | Value |
 | --- | --- | --- |
-| `watch` | yes | A list of owners or `OWNER/REPO` entries, or `["*"]`. GitHub URLs are accepted. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md). |
+| `watch` | yes | A list of GitHub owners or `OWNER/REPO` entries, `["*"]` for all of GitHub, and `HOST/PATH` entries on a `[[forges]]` host. URLs are accepted. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md). |
 | `multiplexer` | yes | `"herdr"` or `"rex"`. |
 | `work_dir` | no | The directory for cached clones and PR worktrees. The default is `~/reviewbot-workspaces`. |
 | `prompt` | no | The prompt file for each agent that has no `prompt` of its own. |
@@ -135,6 +135,8 @@ The `[filters]` table sets what each view shows inside the watched repositories.
 | `all` | Every open PR in the watched repositories, except your own. Not available with `watch = ["*"]`, where it would search all of GitHub. |
 | `stale` | PRs that request your review, with no activity for `stale_days`. |
 
+GitLab MRs appear with `requested` and `stale` only. For GitLab, `requested` means that the MR lists you as a reviewer.
+
 With `involves` and `all`, the **Request** column says `none` for PRs that do not ask for your review. You can launch a review of any `ready` or `updated` row.
 
 **My PRs** lists open PRs you authored or are assigned to. The **Role** column says which.
@@ -156,13 +158,22 @@ With `involves` and `all`, the **Request** column says `none` for PRs that do no
 
 The config is the only lasting source of these filters. In the TUI, `f` changes the current tab's filter until you quit. On the dashboard, each tab's **Filter** menu changes it for that page. Through MCP, each list tool takes a `filter` argument.
 
+## Forges
+
+Each `[[forges]]` table names the kind of one non-GitHub host. Each host in a `watch` entry needs one.
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `host` | yes | The host name, for example `gitlab.example.org`. Not `github.com`. Each host appears once. |
+| `kind` | yes | `"gitlab"`. |
+
 ## Checkouts
 
 Each `[[checkouts]]` table makes ReviewBot reuse an existing local clone, not clone into `work_dir`.
 
 | Field | Required | Value |
 | --- | --- | --- |
-| `repo` | yes | `OWNER/REPO`. |
+| `repo` | yes | `OWNER/REPO`, or `HOST/PATH` for a GitLab project. |
 | `path` | yes | The path of the local clone. |
 
 ReviewBot only fetches refs into a reused clone and adds detached worktrees beside it. It never changes the branch that the clone has checked out. ReviewBot clones each repository without a `[[checkouts]]` entry into `<work_dir>/repos/` at its first launch.

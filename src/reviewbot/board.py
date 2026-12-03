@@ -162,7 +162,10 @@ class Board:
             return False
         if view == "notifications":
             items = [item for item in items if not self._read_after(item, started)]
-        self._slots[(view, value)] = _Slot(list(items), time.time(), started)
+        slot = _Slot(list(items), time.time(), started)
+        # A forge that failed while others answered: keep their rows and report it.
+        slot.error = "; ".join(getattr(items, "errors", ())) or None
+        self._slots[(view, value)] = slot
         return True
 
     def _read_after(self, item: Notification, started: float) -> bool:

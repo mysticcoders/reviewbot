@@ -41,7 +41,11 @@ ReviewBot can also watch merge requests on GitLab servers, through the `glab` CL
 
 4. Run `reviewbot doctor`. It checks that `glab` is installed and signed in to each host.
 
+`reviewbot init -w gitlab.example.org/team` writes steps 2 and 3 for you. It assumes that each host is a GitLab server.
+
 Entries without a host are GitHub entries. A watch list with only GitLab entries does not query GitHub.
+
+If one forge does not answer, for example because a `glab` sign-in expired, the rows from the other forges still show. The TUI status line, the dashboard and `reviewbot status` name the host that failed.
 
 Prompt copies that `reviewbot init` installed before GitLab support say "GitHub pull request". To get the wording that names the forge, see [Prompts installed by an older version](write-prompts.md#prompts-installed-by-an-older-version).
 

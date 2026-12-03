@@ -496,6 +496,9 @@ class ReviewQueueApp(App[None]):
         if self._tab == QUEUE_TAB:
             self._show_summary()
             self._show_selected()
+        if errors := getattr(candidates, "errors", ()):
+            failed = escape("; ".join(errors))
+            self._status_line.update(f"[red]Query failed for[/red] {failed}")
         return DONE
 
     async def _sync_active(self) -> None:

@@ -430,7 +430,7 @@ def test_board_shows_the_rows_and_the_failed_forge(monkeypatch, tmp_path):
 def test_status_prints_mr_keys_with_bang_and_warns_of_a_failed_forge(monkeypatch, tmp_path):
     from click.testing import CliRunner
 
-    from reviewbot import cli, github
+    from reviewbot import cli, gitlab
     from reviewbot import config as cfg
 
     monkeypatch.setattr(cfg, "CONFIG_PATH", write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
@@ -440,10 +440,10 @@ def test_status_prints_mr_keys_with_bang_and_warns_of_a_failed_forge(monkeypatch
     assert "api#1" in result.output
     assert f"{HOST}: 401 Unauthorized" in result.output
 
-    async def mixed(scope):
+    async def one_mr(host, paths):
         return [candidate()]
 
-    monkeypatch.setattr(github, "review_queue", mixed)
+    monkeypatch.setattr(gitlab, "review_queue", one_mr)
     monkeypatch.setattr(cli, "active_review_keys", lambda config, items: set())
     result = CliRunner().invoke(cli.cli, ["status", "-w", f"{HOST}/camp/tool"], env={"COLUMNS": "200"})
     assert "tool!7" in result.output and "tool#7" not in result.output, result.output

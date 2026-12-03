@@ -68,9 +68,12 @@ def scope_options(command):
 
 def _queue(config: cfg.Config, view: str) -> list[ReviewCandidate]:
     try:
-        return asyncio.run(open_prs(config, view, config.filters.stale_days))
+        found = asyncio.run(open_prs(config, view, config.filters.stale_days))
     except (ForgeError, OSError) as error:
         raise click.ClickException(f"Queue query failed: {error}") from None
+    for error in getattr(found, "errors", ()):
+        click.echo(f"Warning: query failed for {error}", err=True)
+    return found
 
 
 def _print_candidate(candidate: ReviewCandidate) -> None:
@@ -138,7 +141,13 @@ def render_config(
     scope: cfg.Scope, multiplexer: str, agents: list[tuple[str, str | None]]
 ) -> str:
     """Build a starter config.toml for the given watch scope, multiplexer, and agents."""
-    entries = ["*"] if scope.is_all else [*scope.owners, *scope.repos]
+    github = [] if scope.everything else [*scope.owners, *scope.repos]
+    star = ["*"] if scope.everything or not (github or scope.hosted) else []
+    entries = [*star, *github, *scope.hosted]
+    # GitLab is the only kind of hosted forge so far, so each watched host is assumed to be one.
+    forges = "".join(
+        f'\n[[forges]]\nhost = "{host}"\nkind = "gitlab"\n' for host in scope.hosts
+    )
     rex = multiplexer == "rex"
     agent_blocks = "\n".join(
         f'[[agents]]\nname = "{kind}"\nkind = "{kind}"\n'
@@ -157,14 +166,14 @@ def render_config(
     )
     return _resource_text("config.example.toml").replace(
         "@WATCH@", _toml_list(entries)
-    ).replace("@MULTIPLEXER@", multiplexer).replace("@AGENTS@\n", agent_blocks)
+    ).replace("@MULTIPLEXER@", multiplexer).replace("@AGENTS@\n", agent_blocks) + forges
 
 
 @cli.command()
 @click.option("--force", is_flag=True, help="Overwrite existing config and prompt files.")
 @click.option(
-    "-w", "--watch", multiple=True, metavar="OWNER[/REPO]",
-    help="Owner or repository to watch (repeatable); `*` watches everything.",
+    "-w", "--watch", multiple=True, metavar="OWNER[/REPO]|HOST/PATH",
+    help="Owner, repository, or GitLab HOST/PATH to watch (repeatable); `*` watches all of GitHub.",
 )
 @click.option(
     "--agent", "agent_specs", multiple=True, metavar="KIND[:KEY]",
@@ -420,7 +429,7 @@ def status_command(watch: tuple[str, ...], watch_all: bool, view: str | None) ->
     for heading in ("Status", "PR", "Checks", "Request", "Author", "Title"):
         table.add_column(heading)
     for candidate in candidates:
-        short_key = f"{config.scope.label(candidate.repo)}#{candidate.number}"
+        short_key = f"{config.scope.label(candidate.repo)}{candidate.mark}{candidate.number}"
         table.add_row(
             "in-progress" if candidate.key in active else candidate.status.value,
             short_key, candidate.checks,

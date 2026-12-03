@@ -358,3 +358,92 @@ def test_wide_open_prs_filters_are_github_only(monkeypatch, tmp_path, view):
     monkeypatch.setattr(github, "open_prs", github_open)
     monkeypatch.setattr(gitlab, "review_queue", gitlab_queue)
     assert asyncio.run(forge.open_prs(config, view, 14)) == []
+
+
+def test_init_keeps_gitlab_entries_and_names_the_forge(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from reviewbot import cli
+    from reviewbot import config as cfg
+
+    path = tmp_path / "config.toml"
+    monkeypatch.setattr(cfg, "CONFIG_PATH", path)
+    init = ["init", "-w", "acme", "-w", f"{HOST}/camp", "--multiplexer", "herdr"]
+    result = CliRunner().invoke(cli.cli, init)
+    assert result.exit_code == 0, result.output
+    config = cfg.load(path)
+    assert (config.scope.owners, config.scope.hosted) == (("acme",), (f"{HOST}/camp",))
+    assert config.forges == {HOST: "gitlab"}
+
+
+def failing_gitlab(monkeypatch, github_items):
+    from reviewbot import github, gitlab
+
+    async def github_queue(scope):
+        if github_items is None:
+            raise github.GhError("GitHub is down")
+        return github_items
+
+    async def gitlab_queue(host, paths):
+        raise gitlab.GlabError("401 Unauthorized")
+
+    monkeypatch.setattr(github, "review_queue", github_queue)
+    monkeypatch.setattr(gitlab, "review_queue", gitlab_queue)
+
+
+def test_one_failing_forge_keeps_the_others(monkeypatch, tmp_path):
+    from reviewbot import forge
+    from reviewbot.config import load
+
+    config = load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+    failing_gitlab(monkeypatch, [candidate(repo="acme/api", number=1, forge="github")])
+    items = asyncio.run(forge.open_prs(config, "requested", 14))
+    assert [item.key for item in items] == ["acme/api#1"]
+    assert items.errors == (f"{HOST}: 401 Unauthorized",)
+
+
+def test_every_forge_failing_raises(monkeypatch, tmp_path):
+    from reviewbot import forge
+    from reviewbot.config import load
+    from reviewbot.models import ForgeError
+
+    config = load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+    failing_gitlab(monkeypatch, None)
+    message = f"GitHub: GitHub is down; {HOST}: 401 Unauthorized"
+    with pytest.raises(ForgeError, match=re.escape(message)):
+        asyncio.run(forge.open_prs(config, "requested", 14))
+
+
+def test_board_shows_the_rows_and_the_failed_forge(monkeypatch, tmp_path):
+    from reviewbot.board import Board
+    from reviewbot.config import load
+
+    board = Board(load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES)))
+    failing_gitlab(monkeypatch, [candidate(repo="acme/api", number=1, forge="github")])
+    monkeypatch.setattr("reviewbot.board.active_review_keys", lambda config, items: set())
+    board.refresh(wanted={"queue": "requested"})
+    snapshot = board.snapshot({"queue": "requested"})
+    assert [row["key"] for row in snapshot["queue"]] == ["acme/api#1"]
+    assert snapshot["errors"]["queue"] == f"{HOST}: 401 Unauthorized"
+
+
+def test_status_prints_mr_keys_with_bang_and_warns_of_a_failed_forge(monkeypatch, tmp_path):
+    from click.testing import CliRunner
+
+    from reviewbot import cli, github
+    from reviewbot import config as cfg
+
+    monkeypatch.setattr(cfg, "CONFIG_PATH", write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+    failing_gitlab(monkeypatch, [candidate(repo="acme/api", number=1, forge="github")])
+    result = CliRunner().invoke(cli.cli, ["status", "--filter", "requested"], env={"COLUMNS": "200"})
+    assert result.exit_code == 0, result.output
+    assert "api#1" in result.output
+    assert f"{HOST}: 401 Unauthorized" in result.output
+
+    async def mixed(scope):
+        return [candidate()]
+
+    monkeypatch.setattr(github, "review_queue", mixed)
+    monkeypatch.setattr(cli, "active_review_keys", lambda config, items: set())
+    result = CliRunner().invoke(cli.cli, ["status", "-w", f"{HOST}/camp/tool"], env={"COLUMNS": "200"})
+    assert "tool!7" in result.output and "tool#7" not in result.output, result.output

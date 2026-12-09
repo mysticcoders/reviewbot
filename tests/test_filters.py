@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -166,10 +167,13 @@ def test_all_is_refused_when_watching_everything(fake_github):
     assert fake_github == []
 
 
+RECENT = (datetime.now(UTC) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
+
+
 def mine_node(number: int, **overrides) -> dict:
     base = {
         "number": number, "title": f"Mine {number}", "url": f"u{number}",
-        "updatedAt": "2026-11-20T00:00:00Z", "isDraft": False, "reviewDecision": "",
+        "updatedAt": RECENT, "isDraft": False, "reviewDecision": "",
         "mergeable": "MERGEABLE", "headRefName": "b", "baseRefName": "main",
         "headRefOid": "h", "repository": {"nameWithOwner": "acme/api"},
         "commits": {"nodes": []}, "suggestedReviewers": [], "latestReviews": {"nodes": []},

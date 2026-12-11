@@ -96,6 +96,9 @@ def test_agents_groups_keys_and_prompts(tmp_path):
         ('prompt = "p.md"\n[[agents]]\nname = "a"\n', "needs a `kind`"),
         ('prompt = "p.md"\n[[agents]]\nname = "Bad Name"\nkind = "x"\n', "lowercase"),
         ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "q"\n', "reserved"),
+        ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "4"\n', "reserved"),
+        ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "5"\n', "reserved"),
+        ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "s"\n', "reserved"),
         ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "ab"\n', "single"),
         (
             ('prompt = "p.md"\n[[agents]]\nname = "a"\nkind = "x"\nkey = "k"\n'

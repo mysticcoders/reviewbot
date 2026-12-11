@@ -1,0 +1,48 @@
+[
+  {
+    "name": "assigned searches each owner for issues assigned to me",
+    "watch": ["acme", "bob/tool"],
+    "view": "assigned",
+    "labels": ["help wanted"],
+    "searches": [
+      ["--owner", "acme", "--assignee", "@me"],
+      ["--repo", "bob/tool", "--assignee", "@me"]
+    ],
+    "expected": ["acme/api#5"]
+  },
+  {
+    "name": "assigned watching everything has no scope filter",
+    "watch": ["*"],
+    "view": "assigned",
+    "labels": ["help wanted"],
+    "searches": [["--assignee", "@me"]],
+    "expected": ["acme/api#5"]
+  },
+  {
+    "name": "claimable searches once per label and keeps each issue once",
+    "watch": ["acme"],
+    "view": "claimable",
+    "labels": ["help wanted", "good first issue"],
+    "searches": [
+      ["--owner", "acme", "--no-assignee", "--label", "help wanted"],
+      ["--owner", "acme", "--no-assignee", "--label", "good first issue"]
+    ],
+    "expected": ["acme/api#5"]
+  },
+  {
+    "name": "claimable watching everything searches nothing",
+    "watch": ["*"],
+    "view": "claimable",
+    "labels": ["help wanted"],
+    "searches": [],
+    "expected": []
+  },
+  {
+    "name": "claimable with no labels searches nothing",
+    "watch": ["acme"],
+    "view": "claimable",
+    "labels": [],
+    "searches": [],
+    "expected": []
+  }
+]

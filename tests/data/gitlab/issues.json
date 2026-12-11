@@ -1,0 +1,31 @@
+{
+  "user": {"username": "dana"},
+  "issues?scope=all&state=opened&assignee_username=dana&per_page=100": [
+    {"iid": 5, "title": "Parser drops tabs", "web_url": "https://gitlab.example.org/camp/tool/-/issues/5",
+     "updated_at": "2026-11-05T10:00:00.000+01:00", "labels": ["bug"],
+     "assignees": [{"username": "dana"}, {"username": "noa"}], "references": {"full": "camp/tool#5"}},
+    {"iid": 9, "title": "Not watched", "web_url": "https://gitlab.example.org/other/thing/-/issues/9",
+     "updated_at": "2026-11-07T09:00:00Z", "labels": [],
+     "assignees": [{"username": "dana"}], "references": {"full": "other/thing#9"}}
+  ],
+  "groups/camp/issues?state=opened&assignee_id=None&labels=help%20wanted&per_page=100": [
+    {"iid": 6, "title": "Document the flags", "web_url": "https://gitlab.example.org/camp/tool/-/issues/6",
+     "updated_at": "2026-11-04T09:00:00Z", "labels": ["help wanted"],
+     "assignees": [], "references": {"full": "camp/tool#6"}}
+  ],
+  "groups/camp/issues?state=opened&assignee_id=None&labels=good%20first%20issue&per_page=100": [
+    {"iid": 6, "title": "Document the flags", "web_url": "https://gitlab.example.org/camp/tool/-/issues/6",
+     "updated_at": "2026-11-04T09:00:00Z", "labels": ["help wanted", "good first issue"],
+     "assignees": [], "references": {"full": "camp/tool#6"}}
+  ],
+  "projects/solo%2Ftool/issues?state=opened&assignee_id=None&labels=help%20wanted&per_page=100": [
+    {"iid": 2, "title": "Add Hebrew help text", "web_url": "https://gitlab.example.org/solo/tool/-/issues/2",
+     "updated_at": "2026-11-06T09:00:00Z", "labels": ["help wanted"],
+     "assignees": [], "references": {"full": "solo/tool#2"}}
+  ],
+  "issues?scope=all&state=opened&assignee_id=None&labels=help%20wanted&per_page=100": [
+    {"iid": 3, "title": "Anywhere on the host", "web_url": "https://gitlab.example.org/far/away/-/issues/3",
+     "updated_at": "2026-11-01T09:00:00Z", "labels": ["help wanted"],
+     "assignees": [], "references": {"full": "far/away#3"}}
+  ]
+}

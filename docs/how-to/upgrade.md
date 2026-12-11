@@ -19,6 +19,10 @@ reviewbot doctor
 
 A release can make a new config setting necessary. Each such release has a section below that says what to do: some add the setting to your config themselves, and for others the old config does not load until you add it, the error names the missing setting, and `reviewbot doctor`, at a terminal, offers to add it for you.
 
+### Upgrade to the next release
+
+The next release adds the **Assigned issues** and **Claimable issues** tabs to the TUI. It takes the TUI keys `4`, `5` and `s` for them. An agent, group or combat with one of these keys must move to another key; the config does not load until it does. `claimable_labels` in `[filters]` is optional, so no other change is needed.
+
 ### Upgrade to 0.5
 
 0.5 adds filters for each view and requires a `[filters]` table. You don't need to do anything: the first time 0.5 loads a config without the table, it adds it to the end of `config.toml`, set to show the views as they were before. It keeps the previous file as `config.toml.before-0.5`, and prints one line saying so. A config that fails to load for another reason is left alone until that is fixed.

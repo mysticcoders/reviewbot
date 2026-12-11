@@ -14,7 +14,7 @@ from pathlib import Path
 CONFIG_DIR = Path("~/.config/reviewbot").expanduser()
 CONFIG_PATH = CONFIG_DIR / "config.toml"
 
-RESERVED_KEYS = frozenset("qro123aef")
+RESERVED_KEYS = frozenset("qro12345aefs")
 NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,15}")
 KEY_PATTERN = re.compile(r"[A-Za-z0-9]")
 MULTIPLEXERS = {"herdr": "Herdr", "rex": "Rex"}

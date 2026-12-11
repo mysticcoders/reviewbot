@@ -1,7 +1,7 @@
 """Pick the forge (GitHub or GitLab) that hosts a repository, and merge their queues.
 
 Each forge is a module with the same functions: `clone`, `head_ref`, `parse_target`, `one_pr`,
-`auth_status`, `web_command` and `review_queue`. Each also names itself for prompts:
+`auth_status`, `web_command`, `review_queue`, `issues` and `claim`. Each also names itself for prompts:
 `NAME` (GitHub), `CHANGE` (pull request) and `CHANGE_ABBR` (PR). This mirrors how
 `multiplexer.py` routes to Herdr or Rex.
 
@@ -17,7 +17,7 @@ from typing import Any
 
 from . import github, gitlab
 from .config import Config
-from .models import ForgeError, ReviewCandidate
+from .models import ForgeError, Issue, ReviewCandidate
 
 FORGES: dict[str, ModuleType] = {"github": github, "gitlab": gitlab}
 
@@ -33,8 +33,8 @@ def backend(config: Config, repo: str) -> ModuleType:
     return FORGES[kind]
 
 
-class Queue(list[ReviewCandidate]):
-    """Merged PRs and MRs, with one message for each forge that failed to answer.
+class Queue(list[Any]):
+    """Merged PRs and MRs, or merged issues, with one message for each forge that failed to answer.
 
     A failing forge (for example an expired `glab` sign-in) must not hide the rows of the
     forges that answered, so its error travels with the rows instead of being raised.
@@ -43,14 +43,15 @@ class Queue(list[ReviewCandidate]):
     errors: tuple[str, ...] = ()
 
 
+def _host_entries(config: Config, host: str) -> tuple[str, ...]:
+    return tuple(entry for entry in config.scope.hosted if entry.split("/", 1)[0] == host)
+
+
 def _hosted_queues(config: Config) -> list[tuple[str, Any]]:
     """One review-request query for each non-GitHub host, labeled with the host."""
-    scope = config.scope
     return [
-        (host, backend(config, host + "/").review_queue(
-            host, tuple(entry for entry in scope.hosted if entry.split("/", 1)[0] == host),
-        ))
-        for host in scope.hosts
+        (host, backend(config, host + "/").review_queue(host, _host_entries(config, host)))
+        for host in config.scope.hosts
     ]
 
 
@@ -114,3 +115,22 @@ async def open_prs(config: Config, view: str, stale_days: int) -> Queue:
     cutoff = github.stale_cutoff(stale_days)
     hosted = [(label, _stale(query, cutoff)) for label, query in _hosted_queues(config)]
     return await _merged(github_part + hosted)
+
+
+async def issues(config: Config, view: str) -> Queue:
+    """Every watched forge's open issues for one issue tab, `assigned` or `claimable`.
+
+    Claimable issues carry one of the configured `claimable_labels`. Rows are merged
+    newest first; see `_merged` for failures.
+    """
+    labels = config.filters.claimable_labels
+    hosted = [
+        (host, backend(config, host + "/").issues(host, _host_entries(config, host), view, labels))
+        for host in config.scope.hosts
+    ]
+    return await _merged(_github(config, github.issues(config.scope, view, labels)) + hosted)
+
+
+async def claim(config: Config, issue: Issue) -> None:
+    """Assign `issue` to the user on its forge, keeping any other assignees."""
+    await backend(config, issue.repo).claim(issue.repo, issue.number)

@@ -242,6 +242,10 @@ class Filters:
     `open` narrows the Open PRs tab, `mine` the My PRs tab, and `notifications` the
     Notifications tab, which shows only `notification_kinds`. `stale` means no activity
     for `stale_days`. The TUI and dashboard can change a filter for one session.
+
+    `claimable_labels` are the labels that make an unassigned issue claimable. It is the
+    only optional key, so configs written before it still load; an empty tuple turns the
+    Claimable issues tab off.
     """
 
     open: str
@@ -249,6 +253,7 @@ class Filters:
     notifications: str
     notification_kinds: tuple[str, ...]
     stale_days: int
+    claimable_labels: tuple[str, ...] = ("help wanted",)
 
 
 @dataclass(frozen=True)
@@ -584,12 +589,18 @@ def _filters(raw: dict) -> Filters:
         raise ConfigError(
             f"`[filters]` `stale_days` must be a whole number of days from 1 to {MAX_STALE_DAYS}."
         )
+    labels = table.get("claimable_labels", ["help wanted"])
+    if not isinstance(labels, list) or not all(
+        isinstance(label, str) and label.strip() for label in labels
+    ):
+        raise ConfigError("`[filters]` `claimable_labels` must be a list of label names.")
     return Filters(
         open=_choice(table, "open", OPEN_FILTERS),
         mine=_choice(table, "mine", MINE_FILTERS),
         notifications=_choice(table, "notifications", NOTIFICATION_FILTERS),
         notification_kinds=tuple(dict.fromkeys(kinds)),
         stale_days=days,
+        claimable_labels=tuple(dict.fromkeys(labels)),
     )
 
 

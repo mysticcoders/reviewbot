@@ -1,4 +1,4 @@
-"""GitLab access through the `glab` CLI: the review queue, MR status, and launch helpers.
+"""GitLab access through the `glab` CLI: the review queue, MR status, issues, and launch helpers.
 
 A GitLab repository is named with its host first, `host/group/project`, so it cannot be
 mistaken for a GitHub `owner/repo`. Every API call names the host with `--hostname`, so
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from .models import ForgeError, QueueStatus, ReviewCandidate
+from .models import ForgeError, Issue, QueueStatus, ReviewCandidate
 from .process import run_command
 
 REVIEW_NOTES = {
@@ -39,11 +40,15 @@ class GlabError(ForgeError):
     """A `glab` command failed, or GitLab returned data ReviewBot cannot read."""
 
 
-async def _api(host: str, endpoint: str) -> Any:
-    """GET one GitLab API endpoint on `host` through `glab api`, parsed from JSON."""
+async def _glab(host: str, *args: str) -> str:
+    """Run `glab` with `host` in GITLAB_HOST and return its output.
+
+    Raises GlabError when `glab` cannot start, takes over 60 seconds, or exits non-zero.
+    """
+    command = " ".join(args)
     try:
         process = await asyncio.create_subprocess_exec(
-            "glab", "api", "--hostname", host, endpoint,
+            "glab", *args, env={**os.environ, "GITLAB_HOST": host},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
     except OSError as error:
@@ -52,11 +57,17 @@ async def _api(host: str, endpoint: str) -> Any:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=60)
     except TimeoutError:
         process.kill()
-        raise GlabError(f"glab api {endpoint} on {host} timed out after 60s") from None
+        raise GlabError(f"glab {command} on {host} timed out after 60s") from None
     if process.returncode:
-        raise GlabError(stderr.decode().strip() or f"glab api {endpoint} exited {process.returncode}")
+        raise GlabError(stderr.decode().strip() or f"glab {command} exited {process.returncode}")
+    return stdout.decode()
+
+
+async def _api(host: str, endpoint: str) -> Any:
+    """GET one GitLab API endpoint on `host` through `glab api`, parsed from JSON."""
+    raw = await _glab(host, "api", "--hostname", host, endpoint)
     try:
-        return json.loads(stdout)
+        return json.loads(raw)
     except json.JSONDecodeError as error:
         raise GlabError(f"GitLab returned invalid JSON for {endpoint}: {error}") from None
 
@@ -200,6 +211,78 @@ async def review_queue(host: str, entries: tuple[str, ...]) -> list[ReviewCandid
         *(_details(host, path, iid, login) for path, iid in wanted)
     )
     return sorted(candidates, key=lambda item: item.updated_at, reverse=True)
+
+
+def _issue(host: str, item: dict[str, Any]) -> Issue:
+    return Issue(
+        repo=f"{host}/{item['references']['full'].rsplit('#', 1)[0]}", number=item["iid"],
+        title=item.get("title", ""), url=item.get("web_url", ""),
+        updated_at=_utc(item.get("updated_at", "")), labels=tuple(item.get("labels") or ()),
+        assignees=tuple(person["username"] for person in item.get("assignees") or ()),
+        forge="gitlab",
+    )
+
+
+async def _entry_issues(host: str, entry: str, query: str) -> list[dict[str, Any]]:
+    """Issues under one watch entry: the whole host, else a group, else a project.
+
+    A watch entry does not say whether its path is a group or a project, so a 404 for the
+    group means the path is a project. Any other error is raised.
+    """
+    path = entry[len(host) + 1:]
+    if not path:
+        return await _api(host, f"issues?scope=all&{query}")
+    try:
+        return await _api(host, f"groups/{quote(path, safe='')}/issues?{query}")
+    except GlabError as error:
+        if "404" not in str(error):
+            raise
+    return await _api(host, f"projects/{quote(path, safe='')}/issues?{query}")
+
+
+async def issues(
+    host: str, entries: tuple[str, ...], view: str, labels: tuple[str, ...],
+) -> list[Issue]:
+    """Open issues on `host` under the watch `entries`, for one issue tab, newest first.
+
+    `assigned` keeps issues assigned to the user, from one search of the whole host.
+    `claimable` keeps issues with no assignee and at least one of `labels`; it asks each
+    entry once per label, because GitLab's label filter needs all the labels it is given.
+    """
+    # shortcut: one page of 100 issues per call; paginate when someone has more.
+    if view == "assigned":
+        login = (await _api(host, "user"))["username"]
+        listed = await _api(
+            host, f"issues?scope=all&state=opened&assignee_username={login}&per_page=100",
+        )
+    elif view == "claimable":
+        pages = await asyncio.gather(*(
+            _entry_issues(
+                host, entry,
+                f"state=opened&assignee_id=None&labels={quote(label, safe='')}&per_page=100",
+            )
+            for entry in entries for label in labels
+        ))
+        listed = [item for page in pages for item in page]
+    else:
+        raise GlabError(f"unknown issue view `{view}`")
+    found: dict[str, Issue] = {}
+    for item in (_issue(host, raw) for raw in listed):
+        found.setdefault(item.key, item)
+    kept = [item for item in found.values() if _watched(item.repo, entries)]
+    return sorted(kept, key=lambda item: item.updated_at, reverse=True)
+
+
+async def claim(repo: str, number: int) -> None:
+    """Add the user to the issue's assignees on GitLab; other assignees stay.
+
+    `repo` is `host/path`. Raises GlabError when the call fails.
+    """
+    host = repo.split("/", 1)[0]
+    login = (await _api(host, "user"))["username"]
+    await _glab(
+        host, "issue", "update", str(number), "-R", f"https://{repo}", "--assignee", f"+{login}",
+    )
 
 
 TARGET = re.compile(

@@ -17,6 +17,7 @@ from .models import (
     AuthoredPR,
     AuthoredStatus,
     ForgeError,
+    Issue,
     Notification,
     QueueStatus,
     ReviewCandidate,
@@ -552,6 +553,52 @@ async def mark_notification_read(thread_id: str) -> None:
     if not thread_id.isdigit():
         raise GhError(f"not a notification thread ID: {thread_id}")
     await _run("gh", "api", "-X", "PATCH", f"notifications/threads/{thread_id}", "--silent")
+
+
+ISSUE_FIELDS = "number,repository,title,url,updatedAt,labels,assignees"
+
+
+def _issue(item: dict[str, Any]) -> Issue:
+    return Issue(
+        repo=item["repository"]["nameWithOwner"], number=item["number"], title=item["title"],
+        url=item["url"], updated_at=item["updatedAt"],
+        labels=tuple(label["name"] for label in item.get("labels") or ()),
+        assignees=tuple(person["login"] for person in item.get("assignees") or ()),
+    )
+
+
+async def issues(scope: Scope, view: str, labels: tuple[str, ...]) -> list[Issue]:
+    """Open issues in the watched repositories for one issue tab, newest first.
+
+    `assigned` keeps issues assigned to the user. `claimable` keeps issues with no
+    assignee and at least one of `labels`; it searches once per label, because a search
+    with several labels needs all of them. `claimable` returns nothing when all of GitHub
+    is watched, since a search of every repository finds no useful work.
+    """
+    if view == "assigned":
+        people = [["--assignee", "@me"]]
+    elif view == "claimable":
+        people = [] if scope.is_all else [["--no-assignee", "--label", label] for label in labels]
+    else:
+        raise GhError(f"unknown issue view `{view}`")
+    # shortcut: 200 issues per search; paginate when someone has more.
+    outputs = await asyncio.gather(*(
+        _run(
+            "gh", "search", "issues", *where, *person, "--state", "open", "--archived=false",
+            "--limit", "200", "--sort", "updated", "--order", "desc", "--json", ISSUE_FIELDS,
+        )
+        for where in _search_filters(scope) for person in people
+    ))
+    found = _dedupe(
+        [item for raw in outputs for item in json.loads(raw)],
+        lambda item: f"{item['repository']['nameWithOwner']}#{item['number']}",
+    )
+    return sorted(map(_issue, found), key=lambda item: item.updated_at, reverse=True)
+
+
+async def claim(repo: str, number: int) -> None:
+    """Add the user to the issue's assignees; other assignees stay."""
+    await _run("gh", "issue", "edit", str(number), "--repo", repo, "--add-assignee", "@me")
 
 
 TARGET = re.compile(r"(?:https://github\.com/)?([^/#\s]+/[^/#\s]+)(?:#|/pull/)(\d+)/?")

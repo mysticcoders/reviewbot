@@ -92,6 +92,15 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 **Notification**
 : An unread GitHub notification about a PR or issue in the watched repositories, shown in the TUI's Notifications tab, on the dashboard, and through MCP. In the TUI and on the dashboard, opening one also marks it read; through MCP, `open_pr` only opens it and `mark_notification_read` marks it. Marking read changes only your read state on GitHub.
 
+**Assigned issue**
+: An open issue in the watched repositories that is assigned to you. The TUI's Assigned issues tab lists them.
+
+**Claimable issue**
+: An open issue in the watched repositories with no assignee and at least one label from `claimable_labels`. The TUI's Claimable issues tab lists them.
+
+**Claim**
+: Assign a claimable issue to yourself, with `s` in the TUI. A claim adds you to the assignees and keeps any others. It posts no comment.
+
 **Queue status**
 : The one word that sums up a PR's state in a queue, such as `ready`, `updated` or `in-progress` in Open PRs, and `re-review` or `waiting` in My PRs. See [Queue statuses](statuses.md).
 

@@ -1,4 +1,4 @@
-"""Textual picker for the review-request queue, the user's own open PRs, and notifications."""
+"""Textual picker for the review-request queue, the user's own open PRs, notifications and issues."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from textual.widgets import (
 from .. import forge
 from ..board import CHOICES, Board, OpenError, open_in_browser
 from ..config import Config
-from ..forge import open_prs
+from ..forge import claim, issues, open_prs
 from ..github import (
     mark_notification_read,
     my_prs,
@@ -36,7 +36,7 @@ from ..github import (
     request_reviewers,
 )
 from ..launch import LaunchError
-from ..models import AuthoredPR, ForgeError, Notification, ReviewCandidate
+from ..models import AuthoredPR, ForgeError, Issue, Notification, ReviewCandidate
 from ..multiplexer import active_review_keys
 from ..run import collects, launch_review
 from ..server import Dashboard, ServeError
@@ -53,6 +53,10 @@ def _display_status(candidate: ReviewCandidate, active: set[str]) -> str:
 QUEUE_TAB = "queue-tab"
 MINE_TAB = "mine-tab"
 NOTES_TAB = "notes-tab"
+ASSIGNED_TAB = "assigned-tab"
+CLAIMABLE_TAB = "claimable-tab"
+ISSUE_TABS = {ASSIGNED_TAB: "assigned", CLAIMABLE_TAB: "claimable"}
+ISSUE_NAMES = {"assigned": ("Assigned issues", 4), "claimable": ("Claimable issues", 5)}
 QUEUE_ACTIONS = {"launch"}
 MINE_ACTIONS = {"request_review", "rerequest_stale"}
 UNREAD = " *"
@@ -191,6 +195,9 @@ class ReviewQueueApp(App[None]):
         Binding("1", "show_tab('queue-tab')", "Open PRs", show=False),
         Binding("2", "show_tab('mine-tab')", "My PRs", show=False),
         Binding("3", "show_tab('notes-tab')", "Notifications", show=False),
+        Binding("4", "show_tab('assigned-tab')", "Assigned issues", show=False),
+        Binding("5", "show_tab('claimable-tab')", "Claimable issues", show=False),
+        Binding("s", "claim", "Claim"),
         Binding("a", "request_review", "Request review"),
         Binding("e", "rerequest_stale", "Re-request stale"),
         Binding("f", "cycle_filter", "Filter"),
@@ -215,6 +222,10 @@ class ReviewQueueApp(App[None]):
         self._candidates: list[ReviewCandidate] = []
         self._authored: list[AuthoredPR] = []
         self._notes: list[Notification] = []
+        self._issues: dict[str, list[Issue]] = {view: [] for view in ISSUE_NAMES}
+        self._issue_tables: dict[str, DataTable[str]] = {}
+        self._issues_fetched: set[str] = set()
+        self._claiming = False
         self._active: set[str] = set()
         self._launching = False
         self._requesting = False
@@ -246,6 +257,14 @@ class ReviewQueueApp(App[None]):
                 self._notes_table = NotesTable(id="notes", cursor_type="row", zebra_stripes=True)
                 self._notes_table.add_columns("Reason", "Repository", "Number", "Kind", "Age", "Title")
                 yield self._notes_table
+            for view, (name, number) in ISSUE_NAMES.items():
+                if view == "claimable" and not self.config.filters.claimable_labels:
+                    continue
+                with TabPane(f"{name} [{number}]", id=f"{view}-tab"):
+                    table: DataTable[str] = DataTable(id=view, cursor_type="row", zebra_stripes=True)
+                    table.add_columns("Repository", "Issue", "Labels", "Assignees", "Age", "Title")
+                    self._issue_tables[view] = table
+                    yield table
         self._detail = Static("Loading open PRs…", id="detail")
         yield self._detail
         self._status_line = Static("", id="status-line")
@@ -341,9 +360,26 @@ class ReviewQueueApp(App[None]):
     def _on_notes(self) -> bool:
         return self._tab == NOTES_TAB
 
+    @property
+    def _issue_view(self) -> str | None:
+        """`assigned` or `claimable` on an issue tab, else None."""
+        return ISSUE_TABS.get(self._tab)
+
+    @property
+    def _assigned_table(self) -> DataTable[str]:
+        return self._issue_tables["assigned"]
+
+    @property
+    def _claimable_table(self) -> DataTable[str]:
+        return self._issue_tables["claimable"]
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if isinstance(self.screen, ModalScreen):
             return False
+        if action == "claim":
+            return self._tab == CLAIMABLE_TAB
+        if action == "cycle_filter":
+            return self._issue_view is None
         if action in QUEUE_ACTIONS:
             return self._tab == QUEUE_TAB
         if action in MINE_ACTIONS:
@@ -356,10 +392,17 @@ class ReviewQueueApp(App[None]):
         self.refresh_bindings()
         self._show_selected()
         self._show_summary()
+        view = self._issue_view
+        if view is not None:
+            self._issue_tables[view].focus()
+            if view not in self._issues_fetched:
+                self.run_worker(self._refresh_issues(view), exclusive=False)
+            return
         {MINE_TAB: self._mine_table, NOTES_TAB: self._notes_table}.get(self._tab, self._table).focus()
 
     def action_show_tab(self, tab: str) -> None:
-        self.query_one("#tabs", TabbedContent).active = tab
+        if self.query(f"#{tab}"):
+            self.query_one("#tabs", TabbedContent).active = tab
 
     def _selected(self) -> ReviewCandidate | None:
         row = self._table.cursor_row
@@ -368,6 +411,13 @@ class ReviewQueueApp(App[None]):
     def _selected_mine(self) -> AuthoredPR | None:
         row = self._mine_table.cursor_row
         return self._authored[row] if 0 <= row < len(self._authored) else None
+
+    def _selected_issue(self) -> Issue | None:
+        view = self._issue_view
+        if view is None:
+            return None
+        row, rows = self._issue_tables[view].cursor_row, self._issues[view]
+        return rows[row] if 0 <= row < len(rows) else None
 
     def _selected_note(self) -> Notification | None:
         row = self._notes_table.cursor_row
@@ -387,6 +437,9 @@ class ReviewQueueApp(App[None]):
             return
         if self._on_notes:
             self._show_selected_note()
+            return
+        if self._issue_view is not None:
+            self._show_selected_issue()
             return
         candidate = self._selected()
         if candidate is None:
@@ -423,6 +476,19 @@ class ReviewQueueApp(App[None]):
             f"Reviewers: {reviewers}{suggested}\n{escape(pr.url)}"
         )
 
+    def _show_selected_issue(self) -> None:
+        issue = self._selected_issue()
+        if issue is None:
+            self._detail.update("No issues.")
+            return
+        hint = "\ns assigns it to you" if self._tab == CLAIMABLE_TAB else ""
+        self._detail.update(
+            f"[bold]{escape(issue.key)}[/bold] — {escape(issue.title)}\n"
+            f"Labels: {escape(', '.join(issue.labels) or 'none')} · "
+            f"Assignees: {escape(', '.join(issue.assignees) or 'none')} · "
+            f"updated {_ago(issue.updated_at)} ago\n{escape(issue.url)}{hint}"
+        )
+
     def _show_selected_note(self) -> None:
         note = self._selected_note()
         if note is None:
@@ -436,7 +502,9 @@ class ReviewQueueApp(App[None]):
         )
 
     async def action_refresh(self) -> None:
-        if self._on_mine:
+        if self._issue_view is not None:
+            await self._refresh_issues(self._issue_view)
+        elif self._on_mine:
             await self._refresh_mine()
         elif self._on_notes:
             await self._refresh_notes()
@@ -628,6 +696,59 @@ class ReviewQueueApp(App[None]):
         if self._on_notes:
             self._show_summary()
 
+    async def _refresh_issues(self, view: str) -> None:
+        """Fetch one issue tab from every watched forge and redraw it.
+
+        A failure keeps the rows on screen and shows the error in the status line.
+        """
+        self._issues_fetched.add(view)
+        name, _ = ISSUE_NAMES[view]
+        self._status_line.update(f"Fetching {name.lower()} in {self.config.scope.describe()}…")
+        try:
+            found = await issues(self.config, view)
+        except (ForgeError, OSError) as error:
+            self._status_line.update(f"[red]{name} refresh failed:[/red] {escape(str(error))}")
+            return
+        self._show_issues(view, list(found))
+        for message in getattr(found, "errors", ()):
+            self._status_line.update(f"[red]{name}: some forges failed:[/red] {escape(message)}")
+
+    def _show_issues(self, view: str, rows: list[Issue]) -> None:
+        self._issues[view] = rows
+        table = self._issue_tables[view]
+        table.clear()
+        for issue in rows:
+            table.add_row(
+                escape(self.config.scope.label(issue.repo)), str(issue.number),
+                escape(", ".join(issue.labels)), escape(", ".join(issue.assignees)),
+                _ago(issue.updated_at), escape(issue.title),
+            )
+        self._label_tabs()
+        if self._issue_view == view:
+            self._show_selected()
+            self._show_summary()
+
+    async def action_claim(self) -> None:
+        """Assign the selected claimable issue to the user, then drop it from the tab.
+
+        Assigned issues fetches again the next time its tab is shown.
+        """
+        issue = self._selected_issue()
+        if issue is None or self._claiming:
+            return
+        self._claiming = True
+        self._status_line.update(f"Claiming {escape(issue.key)}…")
+        try:
+            await claim(self.config, issue)
+        except (ForgeError, OSError) as error:
+            self._status_line.update(f"[red]Claim failed:[/red] {escape(str(error))}")
+            return
+        finally:
+            self._claiming = False
+        self._issues_fetched.discard("assigned")
+        self._show_issues("claimable", [item for item in self._issues["claimable"] if item != issue])
+        self._status_line.update(f"Claimed {escape(issue.key)}; it shows in Assigned issues [4]")
+
     async def action_mark_read(self) -> None:
         note = self._selected_note()
         if note is not None:
@@ -674,6 +795,9 @@ class ReviewQueueApp(App[None]):
         for tab, view in TAB_VIEWS.items():
             name, number = TAB_NAMES[view]
             tabs.get_tab(tab).label = f"{name}: {self._shown[view]} ({counts[view]}) [{number}]"
+        for view in self._issues_fetched & self._issue_tables.keys():
+            name, number = ISSUE_NAMES[view]
+            tabs.get_tab(f"{view}-tab").label = f"{name} ({len(self._issues[view])}) [{number}]"
 
     def _filter_choices(self, view: str) -> list[str]:
         """The filters `f` cycles through; `all` is left out when watching everything."""
@@ -712,6 +836,11 @@ class ReviewQueueApp(App[None]):
             )
 
     def _show_summary(self) -> None:
+        view = self._issue_view
+        if view is not None:
+            hint = " · s: claim" if view == "claimable" else ""
+            self._status_line.update(f"{len(self._issues[view])} issue(s){hint}")
+            return
         if self._on_notes:
             prs = sum(note.kind == "pr" for note in self._notes)
             self._status_line.update(
@@ -745,6 +874,11 @@ class ReviewQueueApp(App[None]):
             self._open_web(command, note.number, note.repo, note.url)
             if await self._mark_read(note):
                 self._status_line.update(f"Opening {escape(note.url)} · marked read")
+            return
+        issue = self._selected_issue()
+        if issue is not None:
+            self._open_web("issue", issue.number, issue.repo, issue.url)
+            self._status_line.update(f"Opening {escape(issue.url)}")
             return
         target = self._selected_mine() if self._on_mine else self._selected()
         if target is None:

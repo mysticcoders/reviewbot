@@ -116,7 +116,7 @@ See [Serve the dashboard and MCP endpoint](../how-to/serve-the-dashboard.md).
 
 ## Filters
 
-The `[filters]` table sets what each view shows inside the watched repositories. It is required, and every key in it is required. A config from before 0.5 has no `[filters]`: ReviewBot adds the table to the file the first time it loads it, set to show the views as they were before, and keeps the previous file as `config.toml.before-0.5`.
+The `[filters]` table sets what each view shows inside the watched repositories. It is required, and every key in it except `claimable_labels` is required. A config from before 0.5 has no `[filters]`: ReviewBot adds the table to the file the first time it loads it, set to show the views as they were before, and keeps the previous file as `config.toml.before-0.5`.
 
 | Key | Value |
 | --- | --- |
@@ -125,6 +125,7 @@ The `[filters]` table sets what each view shows inside the watched repositories.
 | `notifications` | The **Notifications** tab: `all`, `participating` or `reviews`. |
 | `notification_kinds` | Which notifications to show: one or more of `pr` and `issue`. |
 | `stale_days` | How many days without activity make a PR `stale`. A whole number from 1 to 3650. |
+| `claimable_labels` | Optional. The labels that make an unassigned issue show in **Claimable issues**. An issue needs one of them. The default is `["help wanted"]`. An empty list `[]` removes the tab. |
 
 **Open PRs**
 
@@ -155,6 +156,8 @@ With `involves` and `all`, the **Request** column says `none` for PRs that do no
 | `all` | Every unread notification of the kinds in `notification_kinds`. |
 | `participating` | Only threads you take part in or were mentioned in. |
 | `reviews` | Only review requests and mentions. |
+
+**Assigned issues** lists open issues assigned to you. **Claimable issues** lists open issues with no assignee and at least one of the `claimable_labels`. Both tabs cover GitHub and GitLab, and have no `f` filter. With `watch = ["*"]`, Claimable issues shows no GitHub issues, because the search would cover all of GitHub. Only the TUI shows these tabs.
 
 The config is the only lasting source of these filters. In the TUI, `f` changes the current tab's filter until you quit. On the dashboard, each tab's **Filter** menu changes it for that page. Through MCP, each list tool takes a `filter` argument.
 

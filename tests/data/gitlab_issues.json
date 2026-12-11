@@ -1,44 +1,80 @@
 [
   {
     "name": "assigned keeps watched projects only",
-    "entries": ["camp"],
+    "entries": [
+      "camp"
+    ],
     "view": "assigned",
-    "labels": ["help wanted"],
-    "expected": ["camp/tool#5"]
+    "labels": [
+      "help wanted"
+    ],
+    "expected": [
+      "camp/tool#5"
+    ]
   },
   {
     "name": "claimable asks the group, then the project when no group has the path",
-    "entries": ["camp", "solo/tool"],
+    "entries": [
+      "camp",
+      "solo/tool"
+    ],
     "view": "claimable",
-    "labels": ["help wanted"],
-    "expected": ["solo/tool#2", "camp/tool#6"]
+    "labels": [
+      "help wanted"
+    ],
+    "expected": [
+      "solo/tool#2",
+      "camp/tool#6"
+    ]
   },
   {
     "name": "claimable keeps an issue with two labels once",
-    "entries": ["camp"],
+    "entries": [
+      "camp"
+    ],
     "view": "claimable",
-    "labels": ["help wanted", "good first issue"],
-    "expected": ["camp/tool#6"]
+    "labels": [
+      "help wanted",
+      "good first issue"
+    ],
+    "expected": [
+      "camp/tool#6"
+    ]
   },
   {
     "name": "claimable on a whole host searches the host",
-    "entries": [""],
+    "entries": [
+      ""
+    ],
     "view": "claimable",
-    "labels": ["help wanted"],
-    "expected": ["far/away#3"]
+    "labels": [
+      "help wanted"
+    ],
+    "expected": [
+      "far/away#3"
+    ]
   },
   {
-    "name": "claimable with no labels asks nothing",
-    "entries": ["camp"],
+    "name": "claimable with no labels keeps every unassigned issue",
+    "entries": [
+      "camp"
+    ],
     "view": "claimable",
     "labels": [],
-    "expected": []
+    "expected": [
+      "camp/tool#6",
+      "camp/tool#4"
+    ]
   },
   {
     "name": "a path that is neither group nor project is an error",
-    "entries": ["gone"],
+    "entries": [
+      "gone"
+    ],
     "view": "claimable",
-    "labels": ["help wanted"],
+    "labels": [
+      "help wanted"
+    ],
     "error": "404"
   }
 ]

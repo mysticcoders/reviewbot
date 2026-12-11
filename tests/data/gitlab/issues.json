@@ -8,6 +8,14 @@
      "updated_at": "2026-11-07T09:00:00Z", "labels": [],
      "assignees": [{"username": "dana"}], "references": {"full": "other/thing#9"}}
   ],
+  "groups/camp/issues?state=opened&assignee_id=None&per_page=100": [
+    {"iid": 6, "title": "Document the flags", "web_url": "https://gitlab.example.org/camp/tool/-/issues/6",
+     "updated_at": "2026-11-04T09:00:00Z", "labels": ["help wanted"],
+     "assignees": [], "references": {"full": "camp/tool#6"}},
+    {"iid": 4, "title": "No labels at all", "web_url": "https://gitlab.example.org/camp/tool/-/issues/4",
+     "updated_at": "2026-11-03T09:00:00Z", "labels": [],
+     "assignees": [], "references": {"full": "camp/tool#4"}}
+  ],
   "groups/camp/issues?state=opened&assignee_id=None&labels=help%20wanted&per_page=100": [
     {"iid": 6, "title": "Document the flags", "web_url": "https://gitlab.example.org/camp/tool/-/issues/6",
      "updated_at": "2026-11-04T09:00:00Z", "labels": ["help wanted"],

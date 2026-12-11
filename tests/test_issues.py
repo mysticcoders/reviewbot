@@ -139,7 +139,7 @@ def write(tmp_path, watch=("acme",), filters=FILTERS_TABLE, extra=""):
 
 
 @pytest.mark.parametrize(("line", "expected"), [
-    ("", ("help wanted",)),
+    ("", ()),
     ("claimable_labels = []", ()),
     ('claimable_labels = ["help wanted", "good first issue"]', ("help wanted", "good first issue")),
 ])
@@ -300,7 +300,7 @@ def test_tui_failed_claim_keeps_the_row(monkeypatch, tmp_path):
     asyncio.run(scenario())
 
 
-def test_tui_without_claimable_labels_has_no_claimable_tab(monkeypatch, tmp_path):
+def test_tui_without_claimable_labels_lists_every_unassigned_issue(monkeypatch, tmp_path):
     tui, app, asked, _ = tui_app(monkeypatch, tmp_path, labels=())
 
     async def scenario():
@@ -308,7 +308,7 @@ def test_tui_without_claimable_labels_has_no_claimable_tab(monkeypatch, tmp_path
             await pilot.press("5")
             await app.workers.wait_for_complete()
             await pilot.pause()
-            assert not app.query(f"#{tui.CLAIMABLE_TAB}")
-            assert "claimable" not in asked
+            assert asked == ["claimable"]
+            assert label(app, tui.CLAIMABLE_TAB) == "Claimable issues (2) [5]"
 
     asyncio.run(scenario())

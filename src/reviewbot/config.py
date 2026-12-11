@@ -243,9 +243,9 @@ class Filters:
     Notifications tab, which shows only `notification_kinds`. `stale` means no activity
     for `stale_days`. The TUI and dashboard can change a filter for one session.
 
-    `claimable_labels` are the labels that make an unassigned issue claimable. It is the
-    only optional key, so configs written before it still load; an empty tuple turns the
-    Claimable issues tab off.
+    `claimable_labels` are the labels that make an unassigned issue claimable; with none,
+    every unassigned issue is claimable. It is the only optional key, so configs written
+    before it still load.
     """
 
     open: str
@@ -253,7 +253,7 @@ class Filters:
     notifications: str
     notification_kinds: tuple[str, ...]
     stale_days: int
-    claimable_labels: tuple[str, ...] = ("help wanted",)
+    claimable_labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -589,7 +589,7 @@ def _filters(raw: dict) -> Filters:
         raise ConfigError(
             f"`[filters]` `stale_days` must be a whole number of days from 1 to {MAX_STALE_DAYS}."
         )
-    labels = table.get("claimable_labels", ["help wanted"])
+    labels = table.get("claimable_labels", [])
     if not isinstance(labels, list) or not all(
         isinstance(label, str) and label.strip() for label in labels
     ):

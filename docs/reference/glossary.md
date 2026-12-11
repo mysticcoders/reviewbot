@@ -96,7 +96,7 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 : An open issue in the watched repositories that is assigned to you. The TUI's Assigned issues tab lists them.
 
 **Claimable issue**
-: An open issue in the watched repositories with no assignee and at least one label from `claimable_labels`. The TUI's Claimable issues tab lists them.
+: An open issue in the watched repositories with no assignee. If `claimable_labels` names labels, it also has one of them. The TUI's Claimable issues tab lists them.
 
 **Claim**
 : Assign a claimable issue to yourself, with `s` in the TUI. A claim adds you to the assignees and keeps any others. It posts no comment.

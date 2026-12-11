@@ -32,7 +32,7 @@ Marking a notification read changes only your own read state on GitHub. Nothing 
 
 ## Issues
 
-**Assigned issues** lists the open issues assigned to you in the watched repositories, on GitHub and GitLab. **Claimable issues** lists the open issues with no assignee and at least one label from `claimable_labels` in [Filters](configuration.md#filters). With `claimable_labels = []`, the Claimable issues tab is not shown.
+**Assigned issues** lists the open issues assigned to you in the watched repositories, on GitHub and GitLab. **Claimable issues** lists the open issues with no assignee. If `claimable_labels` in [Filters](configuration.md#filters) names labels, an issue also needs one of them.
 
 The TUI fetches each issue tab the first time you show it, and when you press `r` on it. `o` opens the selected issue.
 

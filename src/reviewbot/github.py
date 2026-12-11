@@ -571,14 +571,16 @@ async def issues(scope: Scope, view: str, labels: tuple[str, ...]) -> list[Issue
     """Open issues in the watched repositories for one issue tab, newest first.
 
     `assigned` keeps issues assigned to the user. `claimable` keeps issues with no
-    assignee and at least one of `labels`; it searches once per label, because a search
-    with several labels needs all of them. `claimable` returns nothing when all of GitHub
-    is watched, since a search of every repository finds no useful work.
+    assignee and at least one of `labels`, or every unassigned issue when `labels` is
+    empty. It searches once per label, because a search with several labels needs all of
+    them. `claimable` returns nothing when all of GitHub is watched, since a search of
+    every repository finds no useful work.
     """
     if view == "assigned":
         people = [["--assignee", "@me"]]
     elif view == "claimable":
-        people = [] if scope.is_all else [["--no-assignee", "--label", label] for label in labels]
+        unassigned = [["--no-assignee", "--label", label] for label in labels] or [["--no-assignee"]]
+        people = [] if scope.is_all else unassigned
     else:
         raise GhError(f"unknown issue view `{view}`")
     # shortcut: 200 issues per search; paginate when someone has more.

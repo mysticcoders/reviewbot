@@ -258,8 +258,6 @@ class ReviewQueueApp(App[None]):
                 self._notes_table.add_columns("Reason", "Repository", "Number", "Kind", "Age", "Title")
                 yield self._notes_table
             for view, (name, number) in ISSUE_NAMES.items():
-                if view == "claimable" and not self.config.filters.claimable_labels:
-                    continue
                 with TabPane(f"{name} [{number}]", id=f"{view}-tab"):
                     table: DataTable[str] = DataTable(id=view, cursor_type="row", zebra_stripes=True)
                     table.add_columns("Repository", "Issue", "Labels", "Assignees", "Age", "Title")
@@ -401,8 +399,7 @@ class ReviewQueueApp(App[None]):
         {MINE_TAB: self._mine_table, NOTES_TAB: self._notes_table}.get(self._tab, self._table).focus()
 
     def action_show_tab(self, tab: str) -> None:
-        if self.query(f"#{tab}"):
-            self.query_one("#tabs", TabbedContent).active = tab
+        self.query_one("#tabs", TabbedContent).active = tab
 
     def _selected(self) -> ReviewCandidate | None:
         row = self._table.cursor_row

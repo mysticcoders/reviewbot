@@ -246,8 +246,9 @@ async def issues(
     """Open issues on `host` under the watch `entries`, for one issue tab, newest first.
 
     `assigned` keeps issues assigned to the user, from one search of the whole host.
-    `claimable` keeps issues with no assignee and at least one of `labels`; it asks each
-    entry once per label, because GitLab's label filter needs all the labels it is given.
+    `claimable` keeps issues with no assignee and at least one of `labels`, or every
+    unassigned issue when `labels` is empty. It asks each entry once per label, because
+    GitLab's label filter needs all the labels it is given.
     """
     # shortcut: one page of 100 issues per call; paginate when someone has more.
     if view == "assigned":
@@ -256,12 +257,10 @@ async def issues(
             host, f"issues?scope=all&state=opened&assignee_username={login}&per_page=100",
         )
     elif view == "claimable":
+        filters = [f"&labels={quote(label, safe='')}" for label in labels] or [""]
         pages = await asyncio.gather(*(
-            _entry_issues(
-                host, entry,
-                f"state=opened&assignee_id=None&labels={quote(label, safe='')}&per_page=100",
-            )
-            for entry in entries for label in labels
+            _entry_issues(host, entry, f"state=opened&assignee_id=None{each}&per_page=100")
+            for entry in entries for each in filters
         ))
         listed = [item for page in pages for item in page]
     else:

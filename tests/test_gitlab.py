@@ -447,3 +447,74 @@ def test_status_prints_mr_keys_with_bang_and_warns_of_a_failed_forge(monkeypatch
     monkeypatch.setattr(cli, "active_review_keys", lambda config, items: set())
     result = CliRunner().invoke(cli.cli, ["status", "-w", f"{HOST}/camp/tool"], env={"COLUMNS": "200"})
     assert "tool!7" in result.output and "tool#7" not in result.output, result.output
+
+
+MINE = json.loads((DATA / "gitlab" / "mine.json").read_text())
+MINE_CASES = json.loads((DATA / "gitlab_mine.json").read_text())
+
+
+def stale_days(before: str) -> int:
+    """Days back from today to `before`, so a fixed cutoff never expires."""
+    from datetime import UTC, date, datetime
+
+    return (datetime.now(UTC).date() - date.fromisoformat(before)).days
+
+
+@pytest.mark.parametrize("case", MINE_CASES, ids=[case["name"] for case in MINE_CASES])
+def test_gitlab_my_prs(monkeypatch, case):
+    from reviewbot import gitlab
+
+    fake_api(monkeypatch, MINE)
+    entries = tuple(f"{HOST}/{entry}" if entry else HOST for entry in case["entries"])
+    query = gitlab.my_prs(HOST, entries, case["view"], stale_days(case.get("stale_before", "2000-01-01")))
+    if "error" in case:
+        with pytest.raises(gitlab.GlabError, match=case["error"]):
+            asyncio.run(query)
+        return
+    found = [[item.key, item.status.value, item.role_label] for item in asyncio.run(query)]
+    assert found == [[f"{HOST}/{key}", status, role] for key, status, role in case["expected"]]
+
+
+def test_gitlab_my_pr_fields(monkeypatch):
+    from reviewbot import gitlab
+
+    fake_api(monkeypatch, MINE)
+    found = asyncio.run(gitlab.my_prs(HOST, (f"{HOST}/camp",), "all", 14))
+    item = next(pr for pr in found if pr.number == 14)
+    assert (item.repo, item.forge, item.key) == (f"{HOST}/camp/tool", "gitlab", f"{HOST}/camp/tool!14")
+    assert (item.title, item.head_branch, item.base_branch) == ("Change 14", "b14", "develop")
+    assert item.url == "https://gitlab.example.org/camp/tool/-/merge_requests/14"
+    assert item.updated_at == "2026-11-08T09:00:00Z"
+    assert (item.checks, [reviewer.name for reviewer in item.reviewers]) == ("failing", ["eli"])
+
+
+def test_my_prs_merge_forges(monkeypatch, tmp_path):
+    from reviewbot import forge, github, gitlab
+    from reviewbot.config import load
+
+    config = load(write(tmp_path, ["acme", f"{HOST}/camp"], FORGES))
+    asked = []
+
+    async def github_mine(scope, view, days):
+        asked.append(("github", view))
+        raise github.GhError("GitHub is down")
+
+    async def gitlab_mine(host, entries, view, days):
+        asked.append((host, entries, view))
+        return []
+
+    monkeypatch.setattr(github, "my_prs", github_mine)
+    monkeypatch.setattr(gitlab, "my_prs", gitlab_mine)
+    found = asyncio.run(forge.my_prs(config, "ready", 14))
+    assert set(asked) == {("github", "ready"), (HOST, (f"{HOST}/camp",), "ready")}
+    assert list(found) == []
+    assert found.errors == ("GitHub: GitHub is down",)
+
+
+@pytest.mark.parametrize("caller", ["reviewbot.board", "reviewbot.cli", "reviewbot.tui.app"])
+def test_my_prs_callers_read_every_forge(caller):
+    import importlib
+
+    from reviewbot import forge
+
+    assert importlib.import_module(caller).my_prs is forge.my_prs

@@ -57,7 +57,7 @@ def scope_options(command):
     """Add `--watch` and `--all` scope overrides to a command."""
     command = click.option(
         "--all", "watch_all", is_flag=True,
-        help="Watch every repository you can access, ignoring the configured scope.",
+        help="Watch every GitHub repository you can access, ignoring the configured scope and its GitLab entries.",
     )(command)
     return click.option(
         "-w", "--watch", multiple=True, metavar="OWNER[/REPO]",

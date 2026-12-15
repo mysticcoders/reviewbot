@@ -2,7 +2,8 @@
 # multiplexer (Herdr or Rex) hosts the agents.
 
 # Which repositories to watch for review requests and your own open PRs.
-#   ["*"]                       every repository you can access
+#   ["*"]                       every GitHub repository you can access
+#   ["*", "gitlab.example.org/team"]  also a GitLab group; needs a [[forges]] entry
 #   ["acme"]                    every repository owned by an org or user
 #   ["acme/api", "acme/web"]    only these repositories
 #   ["acme", "someone/tool"]    mix owners and individual repositories

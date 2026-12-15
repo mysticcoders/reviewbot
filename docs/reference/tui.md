@@ -12,8 +12,8 @@ Start the TUI with `reviewbot tui`.
 | `q` | Quit. |
 | `o` | Open the selected PR in the browser: through `gh` when it is installed, otherwise in the default browser. On **Notifications**, open the PR or issue and mark the notification read. |
 | your agent keys | Launch that agent, group or combat on the selected review request. The footer shows the keys. |
-| `a` | (My PRs) Pick reviewers: earlier reviewers, GitHub's suggestions, or a typed `login` or `org/team`. `ctrl+s` sends the request; `escape` cancels. |
-| `e` | (My PRs) Request review again from each reviewer whose review is stale or requested changes. |
+| `a` | (My PRs) Pick reviewers: earlier reviewers, GitHub's suggestions, or a typed `login` or `org/team`. `ctrl+s` sends the request; `escape` cancels. GitHub PRs only. |
+| `e` | (My PRs) Request review again from each reviewer whose review is stale or requested changes. GitHub PRs only. |
 | `m` | (Notifications) Mark the selected notification read on GitHub. |
 | `s` | (Claimable issues) Claim the selected issue: assign it to you on its forge. Other assignees stay. |
 | `ctrl+w` | Start the dashboard and HTTP MCP endpoint, and open the dashboard in the `[serve]` browser. Press again to stop. |

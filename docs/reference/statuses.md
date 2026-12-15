@@ -44,6 +44,14 @@ GitLab does not record which commit a review was for. So ReviewBot compares time
 - `reviewed` means that your latest review was an approval, and nobody pushed since.
 - `ready` means that you have not reviewed the MR.
 
+In **My PRs**, an MR gets the first status that applies:
+
+- `draft` means that the MR is a draft.
+- `conflicts` means that GitLab reports a merge conflict.
+- `checks-failing` means that the head pipeline failed or was canceled.
+- `needs-reviewers` means that the MR has no reviewers.
+- `waiting` means none of these. ReviewBot does not read approvals or requested changes yet, so an approved MR also shows `waiting`.
+
 Not included yet:
 
 - Approval rules. An MR asks for your review only when it lists you as a reviewer.

@@ -140,7 +140,7 @@ GitLab MRs appear with `requested` and `stale` only. For GitLab, `requested` mea
 
 With `involves` and `all`, the **Request** column says `none` for PRs that do not ask for your review. You can launch a review of any `ready` or `updated` row.
 
-**My PRs** lists open PRs you authored or are assigned to. The **Role** column says which.
+**My PRs** lists open PRs you authored or are assigned to, and GitLab MRs the same way. The **Role** column says which.
 
 | `mine` | Shows |
 | --- | --- |

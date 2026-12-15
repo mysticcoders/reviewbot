@@ -7,7 +7,7 @@ The `watch` list in `config.toml` controls which repositories both queues come f
 Each entry is an owner (an organization or a user) or an `OWNER/REPO`:
 
 ```toml
-watch = ["*"]                       # every repository you can access
+watch = ["*"]                       # every GitHub repository you can access
 watch = ["acme"]                    # everything owned by the acme org
 watch = ["acme/api", "acme/web"]    # only these two repositories
 watch = ["acme", "someone/tool"]    # an entire org plus one outside repo
@@ -15,9 +15,23 @@ watch = ["acme", "someone/tool"]    # an entire org plus one outside repo
 
 You can also paste entries as GitHub URLs.
 
+`*` covers GitHub only. To watch a GitLab server as well, add its entries next to `*`, as [Watch GitLab](#watch-gitlab) shows.
+
 ## Watch GitLab
 
-ReviewBot can also watch merge requests and issues on GitLab servers, through the `glab` CLI. The **Assigned issues** and **Claimable issues** tabs show GitLab issues. Of the PR tabs, only **Open PRs** shows merge requests for now, with the `requested` and `stale` filters: MRs that list you as a reviewer. The `involves` and `all` filters show GitHub PRs only. `reviewbot launch` accepts any open MR by someone else.
+ReviewBot can also watch merge requests and issues on GitLab servers, through the `glab` CLI. This table shows what each view shows from GitLab:
+
+| View | GitLab |
+| --- | --- |
+| **Open PRs**, `requested` and `stale` | MRs that list you as a reviewer. |
+| **Open PRs**, `involves` and `all` | Nothing. These filters show GitHub PRs only. |
+| **My PRs**, every filter | MRs that you authored or are assigned to. |
+| **My PRs**, keys `a` and `e` | Not available. You request reviewers on GitLab itself. |
+| **Notifications** | Nothing. This tab shows GitHub notifications only. |
+| **Assigned issues** and **Claimable issues** | GitLab issues. |
+| `reviewbot launch` | Any open MR by someone else. |
+
+In **My PRs**, ReviewBot does not read GitLab approvals or requested changes yet. An MR that has reviewers, no conflicts and no failed pipeline shows as `waiting`. For each status, see [Queue statuses](../reference/statuses.md#gitlab-merge-requests).
 
 1. Install `glab`, and sign in to each server:
 
@@ -58,8 +72,10 @@ Each command that reads the queues accepts options that replace the configured l
 ```sh
 reviewbot tui --watch acme/api            # one repository
 reviewbot tui -w acme -w other-org        # two orgs
-reviewbot status --all                    # everything; ignore the config
+reviewbot status --all                    # all of GitHub; ignore the config
 ```
+
+`--all` watches all of GitHub and drops the GitLab entries for that run.
 
 ## What to expect
 

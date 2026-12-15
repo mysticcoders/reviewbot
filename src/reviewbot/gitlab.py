@@ -17,12 +17,20 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from .models import ForgeError, Issue, QueueStatus, ReviewCandidate
+from .models import (
+    AuthoredPR,
+    AuthoredStatus,
+    ForgeError,
+    Issue,
+    QueueStatus,
+    ReviewCandidate,
+    ReviewerStatus,
+)
 from .process import run_command
 
 REVIEW_NOTES = {
@@ -211,6 +219,77 @@ async def review_queue(host: str, entries: tuple[str, ...]) -> list[ReviewCandid
         *(_details(host, path, iid, login) for path, iid in wanted)
     )
     return sorted(candidates, key=lambda item: item.updated_at, reverse=True)
+
+
+MINE_ROLES = {"author": "author_username", "assignee": "assignee_username"}
+
+
+def _authored_status(mr: dict[str, Any], checks: str, reviewers: list) -> AuthoredStatus:
+    """Map an MR onto the My PRs statuses.
+
+    GitLab approvals and requested changes are not read, so an MR with reviewers and no
+    other problem is `waiting`; see the `shortcut:` below.
+    """
+    if mr.get("draft"):
+        return AuthoredStatus.DRAFT
+    if mr.get("has_conflicts"):
+        return AuthoredStatus.CONFLICTS
+    if checks == "failing":
+        return AuthoredStatus.CHECKS_FAILING
+    if not reviewers:
+        return AuthoredStatus.NEEDS_REVIEWERS
+    return AuthoredStatus.WAITING
+
+
+async def _authored(host: str, path: str, item: dict[str, Any], roles: tuple[str, ...]) -> AuthoredPR:
+    """Build the My PRs row for one MR; its detail record holds the head pipeline."""
+    mr = await _api(host, _mr_endpoint(path, item["iid"]))
+    checks = _checks(mr.get("head_pipeline"))
+    # shortcut: reviewers show as requested; map GitLab approvals when a view needs them.
+    reviewers = [
+        ReviewerStatus(name=person["username"], is_team=False, state="PENDING", requested=True, stale=False)
+        for person in mr.get("reviewers") or ()
+    ]
+    return AuthoredPR(
+        repo=f"{host}/{path}", number=item["iid"], title=mr.get("title", ""),
+        url=mr.get("web_url", ""), updated_at=_utc(mr.get("updated_at", "")),
+        head_sha=mr.get("sha", ""), head_branch=mr.get("source_branch", ""),
+        base_branch=mr.get("target_branch", ""), is_draft=bool(mr.get("draft")),
+        review_decision="", mergeable="CONFLICTING" if mr.get("has_conflicts") else "",
+        checks=checks, reviewers=reviewers, suggested=[],
+        status=_authored_status(mr, checks, reviewers), roles=roles, forge="gitlab",
+    )
+
+
+async def my_prs(host: str, entries: tuple[str, ...], view: str, stale_days: int) -> list[AuthoredPR]:
+    """Open MRs on `host` under the watch `entries` that the user authored or is assigned to.
+
+    The filters match GitHub's My PRs: `all`, `ready` (no drafts), `needs-action` and
+    `stale` (no activity for `stale_days`). Rows are newest first.
+    """
+    if view not in ("all", "ready", "needs-action", "stale"):
+        raise GlabError(f"unknown My PRs filter `{view}`")
+    login = (await _api(host, "user"))["username"]
+    # shortcut: one page of 100 MRs per role; paginate when someone has more.
+    pages = await asyncio.gather(*(
+        _api(host, f"merge_requests?scope=all&state=opened&{field}={login}&per_page=100")
+        for field in MINE_ROLES.values()
+    ))
+    found: dict[tuple[str, int], tuple[dict[str, Any], list[str]]] = {}
+    for role, page in zip(MINE_ROLES, pages, strict=True):
+        for item in page:
+            path = item["references"]["full"].rsplit("!", 1)[0]
+            if _watched(f"{host}/{path}", entries):
+                found.setdefault((path, item["iid"]), (item, []))[1].append(role)
+    prs = await asyncio.gather(*(
+        _authored(host, path, item, tuple(roles)) for (path, _), (item, roles) in found.items()
+    ))
+    cutoff = (datetime.now(UTC) - timedelta(days=stale_days)).date().isoformat()
+    kept = [pr for pr in prs if {
+        "all": True, "ready": not pr.is_draft, "needs-action": pr.needs_action,
+        "stale": pr.updated_at[:10] < cutoff,
+    }[view]]
+    return sorted(kept, key=lambda pr: pr.updated_at, reverse=True)
 
 
 def _issue(host: str, item: dict[str, Any]) -> Issue:

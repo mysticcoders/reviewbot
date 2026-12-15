@@ -28,10 +28,9 @@ from textual.widgets import (
 from .. import forge
 from ..board import CHOICES, Board, OpenError, open_in_browser
 from ..config import Config
-from ..forge import claim, issues, open_prs
+from ..forge import claim, issues, my_prs, open_prs
 from ..github import (
     mark_notification_read,
-    my_prs,
     notifications,
     request_reviewers,
 )
@@ -409,6 +408,15 @@ class ReviewQueueApp(App[None]):
         row = self._mine_table.cursor_row
         return self._authored[row] if 0 <= row < len(self._authored) else None
 
+    def _reviewable_mine(self) -> AuthoredPR | None:
+        """The selected PR, or None with a message when its forge cannot take review requests here."""
+        pr = self._selected_mine()
+        if pr is not None and pr.forge != "github":
+            # shortcut: review requests go through GitHub only; add GitLab when someone needs it.
+            self._status_line.update(f"Requesting review works on GitHub PRs only, not {escape(pr.key)}")
+            return None
+        return pr
+
     def _selected_issue(self) -> Issue | None:
         view = self._issue_view
         if view is None:
@@ -605,7 +613,7 @@ class ReviewQueueApp(App[None]):
         if not quiet:
             self._status_line.update(f"Fetching your open PRs in {self.config.scope.describe()}…")
         try:
-            authored = await my_prs(self.config.scope, value, self.config.filters.stale_days)
+            authored = await my_prs(self.config, value, self.config.filters.stale_days)
         except (ForgeError, OSError) as error:
             self._last_error = str(error)
             if not self._current("mine", value, ticket):
@@ -635,6 +643,8 @@ class ReviewQueueApp(App[None]):
         if self._on_mine:
             self._show_summary()
             self._show_selected()
+        if errors := getattr(authored, "errors", ()):
+            self._status_line.update(f"[red]Query failed for[/red] {escape('; '.join(errors))}")
         return DONE
 
     async def _poll_notes(self) -> None:
@@ -908,7 +918,7 @@ class ReviewQueueApp(App[None]):
         self._status_line.update(f"Requested review from {names} on {escape(pr.key)}")
 
     def action_request_review(self) -> None:
-        pr = self._selected_mine()
+        pr = self._reviewable_mine()
         if pr is None:
             return
 
@@ -921,7 +931,7 @@ class ReviewQueueApp(App[None]):
         self.push_screen(ReviewerPicker(pr), picked)
 
     async def action_rerequest_stale(self) -> None:
-        pr = self._selected_mine()
+        pr = self._reviewable_mine()
         if pr is None:
             return
         targets = pr.rerequest_targets

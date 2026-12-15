@@ -1,7 +1,7 @@
 """Pick the forge (GitHub or GitLab) that hosts a repository, and merge their queues.
 
 Each forge is a module with the same functions: `clone`, `head_ref`, `parse_target`, `one_pr`,
-`auth_status`, `web_command`, `review_queue`, `issues` and `claim`. Each also names itself for prompts:
+`auth_status`, `web_command`, `review_queue`, `my_prs`, `issues` and `claim`. Each also names itself for prompts:
 `NAME` (GitHub), `CHANGE` (pull request) and `CHANGE_ABBR` (PR). This mirrors how
 `multiplexer.py` routes to Herdr or Rex.
 
@@ -115,6 +115,19 @@ async def open_prs(config: Config, view: str, stale_days: int) -> Queue:
     cutoff = github.stale_cutoff(stale_days)
     hosted = [(label, _stale(query, cutoff)) for label, query in _hosted_queues(config)]
     return await _merged(github_part + hosted)
+
+
+async def my_prs(config: Config, view: str, stale_days: int) -> Queue:
+    """Every watched forge's open PRs and MRs that the user authored or is assigned to.
+
+    One My PRs filter applies to every forge. Rows are merged newest first; see `_merged`
+    for failures.
+    """
+    hosted = [
+        (host, backend(config, host + "/").my_prs(host, _host_entries(config, host), view, stale_days))
+        for host in config.scope.hosts
+    ]
+    return await _merged(_github(config, github.my_prs(config.scope, view, stale_days)) + hosted)
 
 
 async def issues(config: Config, view: str) -> Queue:

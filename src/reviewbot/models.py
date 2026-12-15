@@ -117,10 +117,17 @@ class AuthoredPR:
     suggested: list[str]
     status: AuthoredStatus
     roles: tuple[str, ...] = ("author",)
+    forge: str = "github"
+
+    @property
+    def mark(self) -> str:
+        """The sign before the number: `#` for a GitHub PR, `!` for a GitLab MR."""
+        return "!" if self.forge == "gitlab" else "#"
 
     @property
     def key(self) -> str:
-        return f"{self.repo}#{self.number}"
+        """`owner/repo#12` on GitHub; `host/group/project!12` on GitLab."""
+        return f"{self.repo}{self.mark}{self.number}"
 
     @property
     def role_label(self) -> str:

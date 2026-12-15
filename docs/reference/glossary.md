@@ -81,7 +81,7 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 : GitLab's word for a pull request. Its key is `host/group/project!12`, with `!` where a GitHub PR key has `#`. Where ReviewBot says "PR" in its views, it means a PR or an MR.
 
 **Watch** (scope)
-: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for everything the `gh` account can see, plus any GitLab entries that start with a host. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
+: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for every GitHub repository the `gh` account can see, plus any GitLab entries that start with a host. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
 
 **Queue**
 : A list of PRs in the watched repositories: **Open PRs**, which by default are the open PRs that request your review, or **My PRs**, the open PRs you authored or are assigned to. The TUI shows each in a tab, beside a third tab of notifications.

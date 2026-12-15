@@ -19,6 +19,8 @@ The **Request** column says how your review was asked for: `direct`, `team:<slug
 
 My PRs lists the open PRs you authored or are assigned to. The **Role** column says `author`, `assignee`, or both.
 
+This section is for GitHub PRs. For GitLab MRs, see [GitLab merge requests](#gitlab-merge-requests).
+
 A PR shows the first status that applies, in this order:
 
 | Status | Meaning |
@@ -36,7 +38,7 @@ One exception to the order: when nobody requested changes, a stale review gives 
 
 ## GitLab merge requests
 
-GitLab does not record which commit a review was for. So ReviewBot compares times:
+In **Open PRs**, GitLab does not record which commit a review was for. So ReviewBot compares times:
 
 - Your review is your latest approval or change request on the MR.
 - `updated` means that someone pushed to the MR after your review.
@@ -44,15 +46,21 @@ GitLab does not record which commit a review was for. So ReviewBot compares time
 - `reviewed` means that your latest review was an approval, and nobody pushed since.
 - `ready` means that you have not reviewed the MR.
 
-In **My PRs**, an MR gets the first status that applies:
+In **My PRs**, an MR shows the first status that applies, in this order:
 
-- `draft` means that the MR is a draft.
-- `conflicts` means that GitLab reports a merge conflict.
-- `checks-failing` means that the head pipeline failed or was canceled.
-- `needs-reviewers` means that the MR has no reviewers.
-- `waiting` means none of these. ReviewBot does not read approvals or requested changes yet, so an approved MR also shows `waiting`.
+| Status | Meaning |
+| --- | --- |
+| `draft` | The MR is a draft. |
+| `conflicts` | GitLab reports a merge conflict. |
+| `checks-failing` | The head pipeline failed or was canceled. |
+| `needs-reviewers` | The MR has no reviewers. |
+| `waiting` | None of the statuses above applies. |
+
+An MR never shows `re-review`, `changes-requested` or `approved`, because ReviewBot does not read GitLab approvals or requested changes yet. So an approved MR shows `waiting`. The **Reviewers** column lists each reviewer as `requested`.
 
 Not included yet:
 
 - Approval rules. An MR asks for your review only when it lists you as a reviewer.
+- Approvals and requested changes in **My PRs**.
+- Requesting reviewers from **My PRs**: the `a` and `e` keys work on GitHub PRs only.
 - For MRs, the prompt placeholder `{review_decision}` is `none`, and `{commits_since_review}` is `0`.

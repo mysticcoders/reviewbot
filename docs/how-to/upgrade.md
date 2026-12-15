@@ -23,6 +23,8 @@ A release can make a new config setting necessary. Each such release has a secti
 
 The next release adds the **Assigned issues** and **Claimable issues** tabs to the TUI. It takes the TUI keys `4`, `5` and `s` for them. An agent, group or combat with one of these keys must move to another key; the config does not load until it does. `claimable_labels` in `[filters]` is optional, so no other change is needed.
 
+The next release also lists GitLab MRs in **My PRs**: the MRs you authored or are assigned to on each watched GitLab host. `watch = ["*"]` covers GitHub only. If you watch a GitLab server, check that its entries and its `[[forges]]` entry are in the config; see [Watch GitLab](choose-what-to-watch.md#watch-gitlab).
+
 ### Upgrade to 0.5
 
 0.5 adds filters for each view and requires a `[filters]` table. You don't need to do anything: the first time 0.5 loads a config without the table, it adds it to the end of `config.toml`, set to show the views as they were before. It keeps the previous file as `config.toml.before-0.5`, and prints one line saying so. A config that fails to load for another reason is left alone until that is fixed.

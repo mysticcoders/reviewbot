@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `list_open_prs` | `filter` (string), `refresh` (boolean), `actionable_only` (boolean) | Lists open PRs in the watched repositories, with status, checks, author, how your review was requested (`direct`, `team:<slug>` or `none`) and URL. `actionable_only` keeps only `ready` and `updated` PRs that are not under review. |
 | `list_review_queue` | the same | The same as `list_open_prs`, kept for clients that use the older name. |
-| `list_my_prs` | `filter` (string), `refresh` (boolean) | Lists open PRs you authored or are assigned to (`roles`), with status, checks, mergeability, reviewer states, and the reviewers to ask again. |
+| `list_my_prs` | `filter` (string), `refresh` (boolean) | Lists open PRs and GitLab MRs you authored or are assigned to (`roles`), with status, checks, mergeability, reviewer states, and the reviewers to ask again. |
 | `list_notifications` | `filter` (string), `refresh` (boolean) | Lists your unread GitHub notifications about PRs and issues in the watched repositories: thread `id`, `key`, `kind` (`pr` or `issue`), title, reason, update time and URL. |
 | `mark_notification_read` | `id` (string, required) | Marks one notification read on GitHub, by the `id` from `list_notifications`. Only your read state changes; nothing is posted. |
 | `open_pr` | `pr` (string, required) | Opens a PR in the `[serve]` browser on your computer. Accepts `owner/repo#number` or the URL. It also opens the PR or issue of a notification. |

@@ -11,10 +11,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .config import MINE_FILTERS, NOTIFICATION_FILTERS, OPEN_FILTERS, Config, Serve
-from .forge import open_prs
+from .forge import my_prs, open_prs
 from .github import (
     mark_notification_read,
-    my_prs,
     notifications,
 )
 from .launch import LaunchError
@@ -261,7 +260,7 @@ class Board:
         if view == "queue":
             return asyncio.run(open_prs(self.config, value, filters.stale_days))
         if view == "mine":
-            return asyncio.run(my_prs(self.config.scope, value, filters.stale_days))
+            return asyncio.run(my_prs(self.config, value, filters.stale_days))
         return asyncio.run(
             notifications(self.config.scope, value, filters.notification_kinds)
         )

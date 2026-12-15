@@ -19,8 +19,7 @@ from rich.table import Table
 
 from . import __version__, forge, github, gitlab
 from . import config as cfg
-from .forge import open_prs
-from .github import my_prs
+from .forge import my_prs, open_prs
 from .launch import LaunchError
 from .models import ForgeError, ReviewCandidate
 from .multiplexer import active_review_keys
@@ -58,7 +57,7 @@ def scope_options(command):
     """Add `--watch` and `--all` scope overrides to a command."""
     command = click.option(
         "--all", "watch_all", is_flag=True,
-        help="Watch every repository you can access, ignoring the configured scope.",
+        help="Watch every GitHub repository you can access, ignoring the configured scope and its GitLab entries.",
     )(command)
     return click.option(
         "-w", "--watch", multiple=True, metavar="OWNER[/REPO]",
@@ -449,16 +448,18 @@ def mine_command(watch: tuple[str, ...], watch_all: bool, view: str | None) -> N
     config = _load(watch, watch_all)
     view = view or config.filters.mine
     try:
-        prs = asyncio.run(my_prs(config.scope, view, config.filters.stale_days))
+        prs = asyncio.run(my_prs(config, view, config.filters.stale_days))
     except (ForgeError, OSError) as error:
-        raise click.ClickException(f"GitHub query failed: {error}") from None
+        raise click.ClickException(f"My PRs query failed: {error}") from None
+    for error in getattr(prs, "errors", ()):
+        click.echo(f"Warning: query failed for {error}", err=True)
     table = Table(title=f"Your open PRs ({view}) in {config.scope.describe()}")
     for heading in ("Status", "PR", "Checks", "Role", "Reviewers", "Title"):
         table.add_column(heading)
     for pr in prs:
         reviewers = "\n".join(f"{r.name} ({r.label})" for r in pr.reviewers) or "none"
         table.add_row(
-            pr.status.value, f"{config.scope.label(pr.repo)}#{pr.number}",
+            pr.status.value, f"{config.scope.label(pr.repo)}{pr.mark}{pr.number}",
             pr.checks, pr.role_label, reviewers, pr.title,
         )
     Console().print(table)

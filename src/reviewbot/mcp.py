@@ -66,7 +66,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "list_my_prs",
         "description": (
-            "List open pull requests the user authored or is assigned to (`roles`), with "
+            "List open pull requests and GitLab merge requests the user authored or is assigned to (`roles`), with "
             "status, checks, mergeability, reviewer states, and which reviewers need a "
             "re-request."
         ),

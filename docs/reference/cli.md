@@ -38,7 +38,7 @@ reviewbot token --rotate                  # replace the token; clients must upda
 ## Common options
 
 - `--agent` takes any agent, group or combat name from the config.
-- `--watch` (`-w`) and `--all` replace the configured `watch` list for one run. They work on each command that reads the queues: `tui`, `status`, `mine`, `next`, `serve`, `mcp`.
+- `--watch` (`-w`) and `--all` replace the configured `watch` list for one run. `--all` means all of GitHub, without GitLab entries. They work on each command that reads the queues: `tui`, `status`, `mine`, `next`, `serve`, `mcp`.
 - `serve` and `token` take `--bind`, `--port` and `--hostname`, which replace those `[serve]` settings for one run. `--hostname` applies only with `tailscale-node`.
 - `tailnet login` and `tailnet logout` take `--hostname`.
 - `tui --serve` starts the dashboard with the TUI, and does not open the browser.

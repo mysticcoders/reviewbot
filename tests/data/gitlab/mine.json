@@ -1,0 +1,281 @@
+{
+  "user": {
+    "username": "dana"
+  },
+  "merge_requests?scope=all&state=opened&author_username=dana&per_page=100": [
+    {
+      "iid": 11,
+      "title": "Change 11",
+      "references": {
+        "full": "camp/tool!11"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/11",
+      "updated_at": "2026-11-10T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b11",
+      "target_branch": "develop",
+      "draft": true,
+      "has_conflicts": false,
+      "reviewers": [
+        {
+          "username": "noa"
+        }
+      ]
+    },
+    {
+      "iid": 12,
+      "title": "Change 12",
+      "references": {
+        "full": "camp/tool!12"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/12",
+      "updated_at": "2026-11-09T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b12",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": false,
+      "reviewers": []
+    },
+    {
+      "iid": 13,
+      "title": "Change 13",
+      "references": {
+        "full": "far/away!13"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/far/away/-/merge_requests/13",
+      "updated_at": "2026-11-11T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b13",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": false,
+      "reviewers": [
+        {
+          "username": "noa"
+        }
+      ]
+    },
+    {
+      "iid": 15,
+      "title": "Change 15",
+      "references": {
+        "full": "camp/tool!15"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/15",
+      "updated_at": "2026-11-07T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b15",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": true,
+      "reviewers": [
+        {
+          "username": "noa"
+        }
+      ]
+    },
+    {
+      "iid": 16,
+      "title": "Change 16",
+      "references": {
+        "full": "camp/tool!16"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/16",
+      "updated_at": "2026-10-01T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b16",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": false,
+      "reviewers": [
+        {
+          "username": "noa"
+        }
+      ]
+    }
+  ],
+  "merge_requests?scope=all&state=opened&assignee_username=dana&per_page=100": [
+    {
+      "iid": 12,
+      "title": "Change 12",
+      "references": {
+        "full": "camp/tool!12"
+      },
+      "author": {
+        "username": "dana"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/12",
+      "updated_at": "2026-11-09T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b12",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": false,
+      "reviewers": []
+    },
+    {
+      "iid": 14,
+      "title": "Change 14",
+      "references": {
+        "full": "camp/tool!14"
+      },
+      "author": {
+        "username": "noa"
+      },
+      "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/14",
+      "updated_at": "2026-11-08T09:00:00.000Z",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_branch": "b14",
+      "target_branch": "develop",
+      "draft": false,
+      "has_conflicts": false,
+      "reviewers": [
+        {
+          "username": "eli"
+        }
+      ]
+    }
+  ],
+  "projects/camp%2Ftool/merge_requests/11": {
+    "iid": 11,
+    "title": "Change 11",
+    "author": {
+      "username": "dana"
+    },
+    "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/11",
+    "updated_at": "2026-11-10T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b11",
+    "target_branch": "develop",
+    "draft": true,
+    "has_conflicts": false,
+    "reviewers": [
+      {
+        "username": "noa"
+      }
+    ],
+    "head_pipeline": {
+      "status": "success"
+    }
+  },
+  "projects/camp%2Ftool/merge_requests/12": {
+    "iid": 12,
+    "title": "Change 12",
+    "author": {
+      "username": "dana"
+    },
+    "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/12",
+    "updated_at": "2026-11-09T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b12",
+    "target_branch": "develop",
+    "draft": false,
+    "has_conflicts": false,
+    "reviewers": [],
+    "head_pipeline": null
+  },
+  "projects/far%2Faway/merge_requests/13": {
+    "iid": 13,
+    "title": "Change 13",
+    "author": {
+      "username": "dana"
+    },
+    "web_url": "https://gitlab.example.org/far/away/-/merge_requests/13",
+    "updated_at": "2026-11-11T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b13",
+    "target_branch": "develop",
+    "draft": false,
+    "has_conflicts": false,
+    "reviewers": [
+      {
+        "username": "noa"
+      }
+    ],
+    "head_pipeline": {
+      "status": "success"
+    }
+  },
+  "projects/camp%2Ftool/merge_requests/14": {
+    "iid": 14,
+    "title": "Change 14",
+    "author": {
+      "username": "noa"
+    },
+    "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/14",
+    "updated_at": "2026-11-08T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b14",
+    "target_branch": "develop",
+    "draft": false,
+    "has_conflicts": false,
+    "reviewers": [
+      {
+        "username": "eli"
+      }
+    ],
+    "head_pipeline": {
+      "status": "failed"
+    }
+  },
+  "projects/camp%2Ftool/merge_requests/15": {
+    "iid": 15,
+    "title": "Change 15",
+    "author": {
+      "username": "dana"
+    },
+    "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/15",
+    "updated_at": "2026-11-07T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b15",
+    "target_branch": "develop",
+    "draft": false,
+    "has_conflicts": true,
+    "reviewers": [
+      {
+        "username": "noa"
+      }
+    ],
+    "head_pipeline": {
+      "status": "success"
+    }
+  },
+  "projects/camp%2Ftool/merge_requests/16": {
+    "iid": 16,
+    "title": "Change 16",
+    "author": {
+      "username": "dana"
+    },
+    "web_url": "https://gitlab.example.org/camp/tool/-/merge_requests/16",
+    "updated_at": "2026-10-01T09:00:00.000Z",
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "source_branch": "b16",
+    "target_branch": "develop",
+    "draft": false,
+    "has_conflicts": false,
+    "reviewers": [
+      {
+        "username": "noa"
+      }
+    ],
+    "head_pipeline": {
+      "status": "running"
+    }
+  }
+}

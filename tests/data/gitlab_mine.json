@@ -1,0 +1,151 @@
+[
+  {
+    "name": "all keeps watched MRs, newest first, with their status",
+    "entries": [
+      "camp"
+    ],
+    "view": "all",
+    "expected": [
+      [
+        "camp/tool!11",
+        "draft",
+        "author"
+      ],
+      [
+        "camp/tool!12",
+        "needs-reviewers",
+        "author, assignee"
+      ],
+      [
+        "camp/tool!14",
+        "checks-failing",
+        "assignee"
+      ],
+      [
+        "camp/tool!15",
+        "conflicts",
+        "author"
+      ],
+      [
+        "camp/tool!16",
+        "waiting",
+        "author"
+      ]
+    ]
+  },
+  {
+    "name": "ready leaves out drafts",
+    "entries": [
+      "camp"
+    ],
+    "view": "ready",
+    "expected": [
+      [
+        "camp/tool!12",
+        "needs-reviewers",
+        "author, assignee"
+      ],
+      [
+        "camp/tool!14",
+        "checks-failing",
+        "assignee"
+      ],
+      [
+        "camp/tool!15",
+        "conflicts",
+        "author"
+      ],
+      [
+        "camp/tool!16",
+        "waiting",
+        "author"
+      ]
+    ]
+  },
+  {
+    "name": "needs-action keeps no reviewers, failed pipelines and conflicts",
+    "entries": [
+      "camp"
+    ],
+    "view": "needs-action",
+    "expected": [
+      [
+        "camp/tool!12",
+        "needs-reviewers",
+        "author, assignee"
+      ],
+      [
+        "camp/tool!14",
+        "checks-failing",
+        "assignee"
+      ],
+      [
+        "camp/tool!15",
+        "conflicts",
+        "author"
+      ]
+    ]
+  },
+  {
+    "name": "stale keeps MRs with no activity since the cutoff",
+    "entries": [
+      "camp"
+    ],
+    "view": "stale",
+    "stale_before": "2026-10-15",
+    "expected": [
+      [
+        "camp/tool!16",
+        "waiting",
+        "author"
+      ]
+    ]
+  },
+  {
+    "name": "a whole-host entry keeps other groups",
+    "entries": [
+      ""
+    ],
+    "view": "all",
+    "expected": [
+      [
+        "far/away!13",
+        "waiting",
+        "author"
+      ],
+      [
+        "camp/tool!11",
+        "draft",
+        "author"
+      ],
+      [
+        "camp/tool!12",
+        "needs-reviewers",
+        "author, assignee"
+      ],
+      [
+        "camp/tool!14",
+        "checks-failing",
+        "assignee"
+      ],
+      [
+        "camp/tool!15",
+        "conflicts",
+        "author"
+      ],
+      [
+        "camp/tool!16",
+        "waiting",
+        "author"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown filter is an error",
+    "entries": [
+      "camp"
+    ],
+    "view": "bogus",
+    "error": "unknown My PRs filter"
+  }
+]

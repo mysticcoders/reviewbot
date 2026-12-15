@@ -1,4 +1,4 @@
-"""Forge-neutral records of pull requests, reviewers and notifications.
+"""Forge-neutral records of pull requests, reviewers, issues and notifications.
 
 Each forge module (GitHub today) builds these records from its own API. The rest of
 ReviewBot reads only these records, so it does not depend on one forge. Reviewer
@@ -117,10 +117,17 @@ class AuthoredPR:
     suggested: list[str]
     status: AuthoredStatus
     roles: tuple[str, ...] = ("author",)
+    forge: str = "github"
+
+    @property
+    def mark(self) -> str:
+        """The sign before the number: `#` for a GitHub PR, `!` for a GitLab MR."""
+        return "!" if self.forge == "gitlab" else "#"
 
     @property
     def key(self) -> str:
-        return f"{self.repo}#{self.number}"
+        """`owner/repo#12` on GitHub; `host/group/project!12` on GitLab."""
+        return f"{self.repo}{self.mark}{self.number}"
 
     @property
     def role_label(self) -> str:
@@ -173,3 +180,26 @@ class Notification:
     @property
     def reason_label(self) -> str:
         return self.reason.replace("_", " ")
+
+
+@dataclass(frozen=True)
+class Issue:
+    """One open issue, for the Assigned issues and Claimable issues tabs.
+
+    `repo` holds the host first on GitLab (`host/group/project`). Both forges write an
+    issue key with `#`, so `key` needs no forge mark. `labels` and `assignees` are names
+    as the forge shows them; either can be empty.
+    """
+
+    repo: str
+    number: int
+    title: str
+    url: str
+    updated_at: str
+    labels: tuple[str, ...]
+    assignees: tuple[str, ...]
+    forge: str = "github"
+
+    @property
+    def key(self) -> str:
+        return f"{self.repo}#{self.number}"

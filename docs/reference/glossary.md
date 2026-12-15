@@ -81,7 +81,7 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 : GitLab's word for a pull request. Its key is `host/group/project!12`, with `!` where a GitHub PR key has `#`. Where ReviewBot says "PR" in its views, it means a PR or an MR.
 
 **Watch** (scope)
-: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for everything the `gh` account can see, plus any GitLab entries that start with a host. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
+: Which repositories ReviewBot looks at: the owners and `OWNER/REPO` entries in `watch`, or `"*"` for every GitHub repository the `gh` account can see, plus any GitLab entries that start with a host. `--watch` and `--all` replace it for one run. See [Choose which repositories to watch](../how-to/choose-what-to-watch.md).
 
 **Queue**
 : A list of PRs in the watched repositories: **Open PRs**, which by default are the open PRs that request your review, or **My PRs**, the open PRs you authored or are assigned to. The TUI shows each in a tab, beside a third tab of notifications.
@@ -91,6 +91,15 @@ Words that ReviewBot's code and docs use with one specific meaning. Where a word
 
 **Notification**
 : An unread GitHub notification about a PR or issue in the watched repositories, shown in the TUI's Notifications tab, on the dashboard, and through MCP. In the TUI and on the dashboard, opening one also marks it read; through MCP, `open_pr` only opens it and `mark_notification_read` marks it. Marking read changes only your read state on GitHub.
+
+**Assigned issue**
+: An open issue in the watched repositories that is assigned to you. The TUI's Assigned issues tab lists them.
+
+**Claimable issue**
+: An open issue in the watched repositories with no assignee. If `claimable_labels` names labels, it also has one of them. The TUI's Claimable issues tab lists them.
+
+**Claim**
+: Assign a claimable issue to yourself, with `s` in the TUI. A claim adds you to the assignees and keeps any others. It posts no comment.
 
 **Queue status**
 : The one word that sums up a PR's state in a queue, such as `ready`, `updated` or `in-progress` in Open PRs, and `re-review` or `waiting` in My PRs. See [Queue statuses](statuses.md).

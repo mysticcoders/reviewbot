@@ -6,12 +6,16 @@ your attention. It shows two queues:
 - **Open PRs**: open PRs where you (or one of your teams) have been asked to
   review, or, with a filter, every PR you are involved in or every open PR in the
   repositories you watch.
-- **My PRs**: open PRs you authored or are assigned to, with checks, conflicts,
-  and per-reviewer status.
+- **My PRs**: open PRs and GitLab MRs you authored or are assigned to, with checks,
+  conflicts, and per-reviewer status.
 
 A third tab lists your unread GitHub notifications about PRs and issues in the
 repositories you watch, and marks the PRs in the two queues that have unread
 activity.
+
+Two more tabs list open issues in the repositories you watch: the issues assigned
+to you, and the issues nobody is assigned to. One key assigns an unassigned issue
+to you.
 
 From the review queue, one keypress checks the PR out into an isolated worktree
 and starts one of your configured review agents (Claude Code, Codex, Gemini,

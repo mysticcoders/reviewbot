@@ -24,11 +24,11 @@ def open_session(
 
 
 def send_prompt(config: Config, handle: str, text: str) -> None:
-    backend(config).send_prompt(handle, text)
+    backend(config).send_prompt(config, handle, text)
 
 
 def prompt_and_wait(config: Config, handle: str, text: str) -> None:
-    backend(config).prompt_and_wait(handle, text)
+    backend(config).prompt_and_wait(config, handle, text)
 
 
 def active_review_keys(config: Config, candidates: list[ReviewCandidate]) -> set[str]:

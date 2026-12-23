@@ -146,11 +146,11 @@ def open_session(
     return LaunchResult(agent=agent.name, tab_label=label, checkout=checkout, handle=agent_name)
 
 
-def send_prompt(handle: str, text: str) -> None:
+def send_prompt(config: Config, handle: str, text: str) -> None:
     _run("herdr", "agent", "prompt", handle, text)
 
 
-def prompt_and_wait(handle: str, text: str) -> None:
+def prompt_and_wait(config: Config, handle: str, text: str) -> None:
     """Send a prompt and block until the agent finishes that turn.
 
     Herdr reports `blocked` when an agent waits on the user (for example a permission

@@ -2,6 +2,9 @@ import json
 import os
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -92,17 +95,12 @@ def test_open_session_runs_launch_script_with_the_agent_command(tmp_path, fake):
     assert (result.handle, result.tab_label) == ("block:new", LABEL)
     assert runner.scripts == [("launch.lua", ("-s", "reviews"), {
         "label": LABEL, "cwd": str(tmp_path), "command": ["claude", "--model", "opus"],
-        "timeout": rex.READY_TIMEOUT,
     })]
 
 
-@pytest.mark.parametrize(
-    ("code", "message"),
-    [(3, "exited before it was ready"), (4, "answer any startup prompt"), (9, "exited 9")],
-)
-def test_open_session_reports_why_the_agent_is_not_ready(tmp_path, fake, code, message):
-    fake(script=(code, "block block:new\n"))
-    with pytest.raises(LaunchError, match=message):
+def test_open_session_reports_an_unexpected_script_exit(tmp_path, fake):
+    fake(script=(9, "block block:new\n"))
+    with pytest.raises(LaunchError, match="exited 9"):
         launch(tmp_path)
 
 
@@ -126,24 +124,36 @@ def test_open_session_needs_a_session(tmp_path, fake, monkeypatch):
         launch(tmp_path)
 
 
-def test_send_prompt_runs_prompt_script_without_waiting(fake):
-    runner = fake(script=(0, ""))
-    rex.send_prompt("block:b", "line one\nline two")
-    assert runner.scripts == [
-        ("prompt.lua", ("-b", "block:b"), {"text": "line one\nline two", "wait": False}),
-    ]
+def test_send_prompt_detaches_the_prompt_script(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_popen(command, **kwargs):
+        seen.update(kwargs, command=command, args=json.load(kwargs["stdin"]))
+
+    monkeypatch.setattr(rex.subprocess, "Popen", fake_popen)
+    config = replace(rex_config(tmp_path), work_dir=tmp_path / "work")
+    rex.send_prompt(config, "block:b", "line one\nline two")
+    assert seen["command"][:4] == ["rex", "do", "-b", "block:b"]
+    assert Path(seen["command"][4]).name == "prompt.lua"
+    assert seen["args"] == {"text": "line one\nline two", "wait": False}
+    assert seen["start_new_session"] is True
+    assert (tmp_path / "work" / rex.PROMPT_LOG).is_file()
 
 
-def test_prompt_and_wait_maps_script_exits_to_errors(fake):
+def test_prompt_and_wait_maps_script_exits_to_errors(tmp_path, fake):
+    config = rex_config(tmp_path)
     runner = fake(script=(0, ""))
-    rex.prompt_and_wait("block:b", "review it")
+    rex.prompt_and_wait(config, "block:b", "review it")
     assert runner.scripts[0][2] == {"text": "review it", "wait": True}
     fake(script=(2, "error rate limited\n"))
     with pytest.raises(LaunchError, match="reported an error: rate limited"):
-        rex.prompt_and_wait("block:b", "review it")
+        rex.prompt_and_wait(config, "block:b", "review it")
     fake(script=(3, ""))
     with pytest.raises(LaunchError, match="exited mid-turn"):
-        rex.prompt_and_wait("block:b", "review it")
+        rex.prompt_and_wait(config, "block:b", "review it")
+    fake(script=(4, ""))
+    with pytest.raises(LaunchError, match="exited before it was ready"):
+        rex.prompt_and_wait(config, "block:b", "review it")
 
 
 def test_active_review_keys_matches_tab_labels_in_any_session(tmp_path, fake):
@@ -170,36 +180,90 @@ def test_script_passes_args_as_a_json_file_and_raises_on_script_failure(monkeypa
     assert not Path(seen["command"][-1][1:]).exists()
 
 
-@pytest.mark.skipif(
+live = pytest.mark.skipif(
     not (shutil.which("rex") and os.environ.get("REX_SESSION")),
     reason="needs a running Rex server and session",
 )
-def test_scripts_drive_a_real_program_in_rex(tmp_path):
-    """Launch a fake agent that reports OSC 7501 status, prompt it, and wait for its turn."""
+
+
+@pytest.fixture
+def slow_agent(tmp_path):
+    """A real Rex tab whose fake agent reports OSC 7501 status only once `answered` exists.
+
+    Until then it is silent, like Codex asking about an update. Yields its block ID.
+    """
     agent = tmp_path / "agent.sh"
     agent.write_text(
         "#!/bin/sh\n"
         "status() { printf '\\033]7501;state=%s:app=fake\\033\\\\' \"$1\"; }\n"
+        "while [ ! -e answered ]; do sleep 0.1; done\n"
         "status idle\n"
         "while IFS= read -r line; do\n"
-        "  case \"$line\" in *go*) status working; sleep 1; echo \"$line\" > out.txt;"
+        "  case \"$line\" in *go*) status working; sleep 1; echo \"$line\" >> out.txt;"
         " status done;; esac\n"
         "done\n",
         encoding="utf-8",
     )
     agent.chmod(0o755)
     session = os.environ["REX_SESSION"]
+    began = time.monotonic()
     code, output = rex._script(
         "launch.lua", ("-s", session),
-        {"label": "reviewbot live test", "cwd": str(tmp_path), "command": [str(agent)],
-         "timeout": 20},
+        {"label": "reviewbot live test", "cwd": str(tmp_path), "command": [str(agent)]},
         timeout=40,
     )
+    assert code == 0 and time.monotonic() - began < 10
     block = output.split()[1]
-    try:
-        assert code == 0
-        rex.prompt_and_wait(block, "go now")
-        assert (tmp_path / "out.txt").read_text(encoding="utf-8").strip().endswith("go now")
-    finally:
-        window = rex._json("rex", "block", "inspect", block, "--json")["block"]["window_id"]
-        rex._run("rex", "window", "close", "-s", session, window)
+    yield block
+    for window, blocks in rex._windows(rex._view(session)):
+        if block in blocks:
+            rex._run("rex", "window", "close", "-s", session, window["window_id"])
+
+
+def wait_for(condition, seconds: float = 10) -> bool:
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+@live
+def test_live_prompts_wait_for_a_slow_agent_then_for_each_turn(tmp_path, slow_agent):
+    config = rex_config(tmp_path)
+    out = tmp_path / "out.txt"
+    with ThreadPoolExecutor() as pool:
+        turn = pool.submit(rex.prompt_and_wait, config, slow_agent, "go one")
+        time.sleep(1.5)
+        assert not turn.done() and not out.exists()
+        (tmp_path / "answered").touch()
+        turn.result(timeout=20)
+    assert "go one" in out.read_text(encoding="utf-8")
+    rex.prompt_and_wait(config, slow_agent, "go two")
+    assert "go two" in out.read_text(encoding="utf-8")
+
+
+@live
+def test_live_send_prompt_returns_before_the_agent_is_ready(tmp_path, slow_agent):
+    config = replace(rex_config(tmp_path), work_dir=tmp_path)
+    out = tmp_path / "out.txt"
+    began = time.monotonic()
+    rex.send_prompt(config, slow_agent, "go now")
+    assert time.monotonic() - began < 1
+    time.sleep(1.5)
+    assert not out.exists()
+    (tmp_path / "answered").touch()
+    assert wait_for(out.exists), (tmp_path / rex.PROMPT_LOG).read_text(encoding="utf-8")
+    assert "go now" in out.read_text(encoding="utf-8")
+
+
+@live
+def test_live_closing_the_tab_ends_the_wait(tmp_path, slow_agent):
+    with ThreadPoolExecutor() as pool:
+        turn = pool.submit(rex.prompt_and_wait, rex_config(tmp_path), slow_agent, "go")
+        time.sleep(1)
+        rex._run("rex", "api", "call", "-s", os.environ["REX_SESSION"], "block.close",
+                 json.dumps({"block_id": slow_agent}))
+        with pytest.raises(LaunchError, match="exited before it was ready"):
+            turn.result(timeout=20)

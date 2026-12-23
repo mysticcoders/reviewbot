@@ -32,14 +32,14 @@ The first phase is one agent, each member of a group, or the first speakers of a
 <owner>/<repo> #<n> <sha> <agent> review
 ```
 
-It starts the agent in the tab and waits until the agent reports that it is ready:
+It starts the agent in the tab:
 
-- With Herdr, it runs `herdr agent start --kind <kind> -- <args>`.
-- With Rex, it runs `<command> <args>`.
+- With Herdr, it runs `herdr agent start --kind <kind> -- <args>`, and waits until the agent is ready.
+- With Rex, it runs `<command> <args>`, and does not wait. You can answer a startup question in the tab while ReviewBot continues.
 
 The tab name holds the head commit. So ReviewBot reuses a tab left by an interrupted launch only for the same commit. After the PR moves, a new tab opens for the new commit. For the details per multiplexer, read [How ReviewBot drives agents in Herdr and Rex](multiplexers.md).
 
 ## 5. Send the prompts
 
-- Without combats or `[output]`, ReviewBot sends each agent its rendered prompt. Then the launch is done.
+- Without combats or `[output]`, ReviewBot sends each agent its rendered prompt. With Rex, a background script sends it when the agent is ready. Then the launch is done.
 - Otherwise, ReviewBot starts the background runner. The runner opens the tabs of later agents when their turns come. Read [How combat runs work](combat-runs.md).

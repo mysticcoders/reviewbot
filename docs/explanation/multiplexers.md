@@ -26,17 +26,19 @@ Rex has no agent registry. Instead, agents report their own state with the OSC 7
 
 The state rules:
 
-- An agent is ready when it reports `idle`.
+- An agent is ready when it reports `idle` or `done`.
 - A turn is over when the status goes to `working` (or to `blocked`, which waits for you) and then settles on `idle` or `done`.
 - `error`, or the agent exiting, fails the turn.
 
-Two bundled Lua scripts do the waiting inside Rex. ReviewBot runs them with `rex do`:
+ReviewBot runs two bundled Lua scripts with `rex do`:
 
-- `launch.lua` opens the tab and waits until the agent is ready.
-- `prompt.lua` pastes the prompt and waits until the turn is over.
+- `launch.lua` opens the tab and returns at once.
+- `prompt.lua` waits until the agent is ready, and then pastes the prompt. In a run, it also waits until the turn is over.
 
-Each script registers its status handlers before it acts. So it does not miss a fast turn.
+`prompt.lua` registers its status handlers before it acts. So it does not miss a fast turn.
 
-Startup dialogs come before the agent reports `idle`. Examples are folder trust, and Codex's "hooks need review". Answer them in the new tab. ReviewBot waits up to two minutes for an agent to become ready.
+Startup dialogs come before the agent reports `idle`. Examples are folder trust, a Codex update, and Codex's "hooks need review". They do not hold up ReviewBot: the new tab has the focus, and you answer there when you want. The prompt waits in the background without a time limit, even if you close the TUI, and goes in when the agent is ready.
+
+If the agent exits first, for example because Codex updated itself, its prompt is dropped. Launch it again. If a prompt never arrives, look in `<work_dir>/rex-prompts.log`.
 
 If an earlier launch left a tab with the same name, ReviewBot closes it when its agent has exited. It refuses if the agent still runs.

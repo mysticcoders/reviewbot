@@ -1,11 +1,10 @@
 """Rex backend: launch interactive agents in Rex tabs and drive them by block ID.
 
 Agents report their state to Rex with the OSC 7501 program status protocol (Claude Code
-and Codex both do). The waiting is done by two bundled Lua scripts run with `rex do`,
-which register their status handlers before acting, so no status change is missed:
-`launch.lua` opens the tab and waits until the agent reports ready, and `prompt.lua`
-pastes a prompt and waits until the status goes `working` or `blocked` and settles on
-`idle` or `done`.
+and Codex both do). Two bundled Lua scripts, run with `rex do`, drive them:
+`launch.lua` opens the tab and returns at once, so an agent that asks something at startup
+never holds up ReviewBot. `prompt.lua` waits until the agent is ready, pastes a prompt, and
+can wait until the status goes `working` or `blocked` and settles on `idle` or `done`.
 """
 
 from __future__ import annotations
@@ -25,8 +24,8 @@ from .models import ReviewCandidate
 
 _run = run_command
 
-READY_TIMEOUT = 120
-EXITED, AGENT_ERROR, NOT_READY = 3, 2, 4
+AGENT_ERROR, EXITED, EXITED_EARLY = 2, 3, 4
+PROMPT_LOG = "rex-prompts.log"
 
 
 def _json(*args: str) -> Any:
@@ -124,7 +123,7 @@ def active_review_keys(config: Config, candidates: list[ReviewCandidate]) -> set
 def open_session(
     config: Config, candidate: ReviewCandidate, *, agent: Agent, checkout: Path
 ) -> LaunchResult:
-    """Open the PR's Rex tab for this agent running its command, and wait until it is ready."""
+    """Open the PR's Rex tab for this agent running its command, without waiting for it."""
     if not agent.command:
         raise LaunchError(f"agent `{agent.name}` has no `command` for Rex to run")
     session = _session(config)
@@ -134,36 +133,46 @@ def open_session(
         "launch.lua", ("-s", session),
         {
             "label": label, "cwd": str(checkout), "command": [agent.command, *agent.args],
-            "timeout": READY_TIMEOUT,
         },
-        timeout=READY_TIMEOUT + 30,
+        timeout=60,
     )
     block = next(
         (line.split(" ", 1)[1] for line in output.splitlines() if line.startswith("block ")), None,
     )
     if block is None:
         raise LaunchError(f"Rex did not report a pane for new tab `{label}`")
-    if code == EXITED:
-        raise LaunchError(f"the agent in Rex tab `{label}` exited before it was ready")
-    if code == NOT_READY:
-        raise LaunchError(
-            f"the agent in Rex tab `{label}` did not report ready within {READY_TIMEOUT}s; "
-            "answer any startup prompt in that tab (folder trust, hooks) and retry"
-        )
     if code:
         raise LaunchError(f"Rex script launch.lua exited {code} for tab `{label}`")
     return LaunchResult(agent=agent.name, tab_label=label, checkout=checkout, handle=block)
 
 
-def send_prompt(handle: str, text: str) -> None:
-    """Paste a prompt into the agent's block and press Return without waiting."""
-    code, _ = _script("prompt.lua", ("-b", handle), {"text": text, "wait": False}, timeout=60)
-    if code:
-        raise LaunchError(f"Rex script prompt.lua exited {code} for block {handle}")
+def send_prompt(config: Config, handle: str, text: str) -> None:
+    """Hand the prompt to a detached script that sends it once the agent is ready.
+
+    Returns at once, and the script outlives ReviewBot, so the user can take as long as
+    they need to answer a startup question in the tab. Script errors go to `PROMPT_LOG`
+    in the work directory.
+    """
+    script = resources.files("reviewbot").joinpath("_resources", "rex", "prompt.lua")
+    config.work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with (
+            resources.as_file(script) as path,
+            tempfile.TemporaryFile("w+") as args,
+            (config.work_dir / PROMPT_LOG).open("ab") as log,
+        ):
+            json.dump({"text": text, "wait": False}, args)
+            args.seek(0)
+            subprocess.Popen(
+                ["rex", "do", "-b", handle, str(path), "--args", "-"],
+                stdin=args, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+    except OSError as error:
+        raise LaunchError(f"could not run Rex script prompt.lua: {error}") from error
 
 
-def prompt_and_wait(handle: str, text: str) -> None:
-    """Send a prompt and block until the agent's turn ends.
+def prompt_and_wait(config: Config, handle: str, text: str) -> None:
+    """Send a prompt once the agent is ready, and block until the agent's turn ends.
 
     The turn is over when the status goes `working` or `blocked` (a permission prompt or
     question, which waits on the user) and then settles on `idle` or `done`. A settled
@@ -178,5 +187,7 @@ def prompt_and_wait(handle: str, text: str) -> None:
         raise LaunchError(f"the agent in Rex block {handle} reported an error: {message}")
     if code == EXITED:
         raise LaunchError(f"the agent in Rex block {handle} exited mid-turn")
+    if code == EXITED_EARLY:
+        raise LaunchError(f"the agent in Rex block {handle} exited before it was ready")
     if code:
         raise LaunchError(f"Rex script prompt.lua exited {code} for block {handle}")

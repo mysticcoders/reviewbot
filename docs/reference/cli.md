@@ -8,6 +8,7 @@ Run `reviewbot --help`, or `reviewbot <command> --help`, for every option.
 | --- | --- |
 | `reviewbot init` | Writes the config and the prompt templates. See the [tutorial](../tutorial/first-review.md). |
 | `reviewbot doctor` | Checks the tools, the config and the prompts. At a terminal, it offers to add missing settings. |
+| `reviewbot upgrade` | Upgrades ReviewBot the way it was installed, then runs `doctor`. See [Upgrade ReviewBot](../how-to/upgrade.md). |
 | `reviewbot tui` | Opens the TUI. See [TUI keys](tui.md). |
 | `reviewbot status` | Prints the Open PRs as a table, with the `open` filter, or `--filter`. |
 | `reviewbot mine` | Prints the PRs you authored or are assigned to, with the `mine` filter, or `--filter`. |

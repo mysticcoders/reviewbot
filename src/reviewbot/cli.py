@@ -356,6 +356,32 @@ def doctor() -> None:
         raise click.ClickException("setup incomplete")
 
 
+@cli.command("upgrade")
+def upgrade_command() -> None:
+    """Upgrade ReviewBot the way it was installed, then run `doctor`.
+
+    An install from a clone is pulled first, and one pinned to a release tag moves to the
+    newest tag. Open TUIs and servers keep the old version until you restart them.
+    """
+    from . import upgrade
+
+    try:
+        install = upgrade.find_install()
+        before = install.installed()
+        upgrade.upgrade(install)
+        after = install.installed()
+    except (upgrade.UpgradeError, LaunchError) as error:
+        raise click.ClickException(str(error)) from None
+    if after == before:
+        click.echo(f"ReviewBot is already up to date: {after}")
+        return
+    click.secho(f"Upgraded ReviewBot {before} -> {after}", fg="green")
+    click.echo("Restart any open `reviewbot tui`, `serve` or `mcp`; they still run the old version.")
+    doctor = subprocess.run([sys.executable, "-m", "reviewbot.cli", "doctor"], check=False)
+    if doctor.returncode:
+        raise click.ClickException("ReviewBot was upgraded, but its setup needs attention (see above)")
+
+
 @cli.command("agents")
 def agents_command() -> None:
     """List the configured review agents, groups, and their TUI keys."""

@@ -46,8 +46,8 @@ uv tool install git+https://github.com/mysticcoders/reviewbot
 ```
 
 That installs the latest release from `main`. To install a specific release
-instead, add its tag, e.g. `...reviewbot@v0.2.1`. See [Upgrade ReviewBot](docs/how-to/upgrade.md)
-for keeping it current.
+instead, add its tag, e.g. `...reviewbot@v0.2.1`. To keep it current, run
+`reviewbot upgrade`; see [Upgrade ReviewBot](docs/how-to/upgrade.md).
 
 To hack on it, clone the repository and install it in editable mode so local
 changes take effect without reinstalling:

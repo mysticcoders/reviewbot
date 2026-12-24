@@ -1,6 +1,24 @@
 # Upgrade ReviewBot
 
-How you upgrade depends on how you installed. To see the installed version, run `uv tool list`.
+Wait until your background runs finish (`reviewbot runs`), and then run:
+
+```sh
+reviewbot upgrade
+```
+
+It upgrades ReviewBot the way you installed it, prints the old and new versions, and runs `reviewbot doctor` with the new version. Then restart any open TUI, dashboard server or MCP server, because they still run the old version.
+
+| Installed with | What `reviewbot upgrade` does |
+| --- | --- |
+| `uv tool install git+https://github.com/mysticcoders/reviewbot` | Moves to the latest commit on `main`. |
+| a release tag, `...reviewbot@v0.2.0` | Reinstalls at the newest release tag. It keeps extras such as `tailnet`, `--with` packages and the Python version. If the install has other uv settings, it stops and tells you. |
+| `uv tool install --editable .` from a clone | Pulls `main` in the clone, and reinstalls. It stops if the clone is on another branch, has uncommitted changes, or has diverged. |
+
+It does not change your installed prompts. See [Prompts installed by an older version](write-prompts.md#prompts-installed-by-an-older-version).
+
+## Upgrade by hand
+
+Versions before `reviewbot upgrade` existed, and installs made without `uv tool install`, need this.
 
 | Installed with | Upgrade with |
 | --- | --- |
@@ -8,7 +26,7 @@ How you upgrade depends on how you installed. To see the installed version, run 
 | a release tag, `...reviewbot@v0.2.0` | `uv tool install --force git+https://github.com/mysticcoders/reviewbot@v0.2.1`, with the new tag. `uv tool upgrade` keeps a tagged install where it is and reports "Nothing to upgrade". |
 | `uv tool install --editable .` from a clone | `git pull` in the clone. Changes apply immediately. Reinstall only if the dependencies changed. |
 
-Releases are tagged `vX.Y.Z` on GitHub. After each upgrade, check the version and the config:
+Releases are tagged `vX.Y.Z` on GitHub. After an upgrade by hand, check the version and the config:
 
 ```sh
 reviewbot --version
